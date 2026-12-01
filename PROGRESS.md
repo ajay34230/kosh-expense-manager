@@ -33,3 +33,5 @@ Run 46686739907 exposed an obsolete SDK package request; switched to the hosted 
 - Tools used: GitHub connector, SQLite, Android Views, Robolectric and GitHub Actions.
 
 - Verification: [Android build and unit tests](https://github.com/ajay34230/kosh-expense-manager/actions/runs/46733330010) passed. Chromium smoke checks passed for the preview, including corrected skip counts, oversized reminder input and duplicate backup IDs. [Final reminder fix build](https://github.com/ajay34230/kosh-expense-manager/actions/runs/46733406330). Physical-device testing remains open.
+
+- The final reminder-fix build hit HTTP 429 during dependency resolution. Retry requested. The latest preview JavaScript passed the local Chromium checks above.
