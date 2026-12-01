@@ -13,3 +13,6 @@ Update this log when a slice changes. Record implementation, observed test resul
 - Design choice: retained Java and Android Views to reuse the existing Android project. The native ledger is isolated from the preview's JSON until an idempotent migration is verified. Existing reminders continue to open the original preview.
 - Known limits: native records have no export yet; use sample entries while evaluating this development build. Current screen lists all expenses and must gain pagination for large histories. Verify edge-to-edge layout, accessibility, rotation and database recovery on-device.
 - Next: verify CI; add migration fixtures from the v0.1 format and build phase 03 before exposing a unified total. Preserve preview backup, compare per-type totals, test interrupted import and retry. Continue with accounts and balanced postings.
+
+### CI evidence
+Run 46686739907 exposed an obsolete SDK package request; switched to the hosted SDK. Run 46686934131 reached unit-test compilation and exposed a missing AndroidX setting; enabled AndroidX. Run 46687027087 on af7b1e9 encountered HTTP 429 during dependency resolution. No passing test or distributable artifact verified at this checkpoint. Check the [run and retry attempts](https://github.com/ajay34230/kosh-expense-manager/actions/runs/46687027087) for later results.
