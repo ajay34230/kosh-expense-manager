@@ -24,3 +24,10 @@ Run 46686739907 exposed an obsolete SDK package request; switched to the hosted 
 - Tools used: GitHub connector for source inspection and commit, SQLite schema upgrade and transaction APIs for implementation, Robolectric regression coverage and GitHub Actions for verification.
 
 - Verification: GitHub Actions run [46729251282](https://github.com/ajay34230/kosh-expense-manager/actions/runs/46729251282) passed assembleDebug and testDebugUnitTest, including duplicate prevention and rollback. Phone verification remains pending.
+
+## 2026-12-02 · Accounts, transfers and code review
+- Phase 04: native cash/bank accounts, editable opening balances, account archiving, source-account selection on expenses, and add/edit/delete transfers. Payment method remains open. Existing and imported expenses default to Cash. Negative balances are allowed so incomplete history is visible.
+- Transfer totals derive from one database row. Updating or deleting it changes both account totals. Added regression coverage for invalid edits, reassignment, deletion and schema upgrade.
+- Reviewed native and preview source, manifest, exports, reminders, storage, test and build configuration. Fixed skip counts after due-date edits, long-lead in-app notices, scheduler isolation for malformed series, duplicate IDs in restored previews, and empty exports after activity recreation.
+- Open audit findings: native import still covers cash expenses only; preview and native data can diverge after import; old reminder delivery keys can remain after edits; full native archives/backup, pagination, accessibility and on-device checks are pending. Preview export after recreation now fails visibly and can be retried. The preview card flow still relies on a typed card nickname. Replace these preview workflows during the native migration rather than treating them as complete.
+- Tools used: GitHub connector, SQLite, Android Views, Robolectric and GitHub Actions.
