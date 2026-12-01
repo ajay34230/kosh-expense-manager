@@ -1,3 +1,7 @@
+# Native development branch
+
+The launcher opens a native Android expense ledger with separate SQLite storage. Open the preview ledger to use the earlier features or access earlier entries. Migration and backup for native records are pending. See [NATIVE-PLAN.md](NATIVE-PLAN.md) and [PROGRESS.md](PROGRESS.md).
+
 # Kosh · Android preview
 Open the folder as an Android Studio project with SDK 35 and JDK 17. Build a debug APK with Gradle 8.9 (gradle assembleDebug). Use your own release signing key for distribution. The supplied preview APK is signed for sideload evaluation.
 
