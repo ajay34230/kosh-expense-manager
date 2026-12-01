@@ -10,7 +10,7 @@ import java.time.LocalDate;
 
 public final class LedgerStore extends SQLiteOpenHelper {
     public LedgerStore(Context context) {
-        super(context, "native-ledger.db", null, 1);
+        super(context, "native-ledger.db", null, 2);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -18,10 +18,53 @@ public final class LedgerStore extends SQLiteOpenHelper {
             "day TEXT NOT NULL, title TEXT NOT NULL, paise INTEGER NOT NULL CHECK(paise > 0), " +
             "shop TEXT NOT NULL, beneficiary TEXT NOT NULL, purpose TEXT NOT NULL)");
         db.execSQL("CREATE INDEX expense_day ON expense(day DESC,id DESC)");
+        createImportTable(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        if (from == 1 && to == 2) { createImportTable(db); return; }
         throw new IllegalStateException("Missing database migration " + from + " to " + to);
+    }
+
+    private void createImportTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE preview_import (legacy_id TEXT PRIMARY KEY NOT NULL, original TEXT NOT NULL)");
+    }
+
+    public int importPreviewExpenses(String snapshot) throws org.json.JSONException {
+        if (snapshot.isEmpty()) return 0;
+        org.json.JSONObject root = new org.json.JSONObject(snapshot);
+        if (root.getInt("v") != 1) throw new org.json.JSONException("Unsupported preview version.");
+        org.json.JSONArray entries = root.getJSONArray("entries");
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            int added = 0;
+            for (int i = 0; i < entries.length(); i++) {
+                org.json.JSONObject item = entries.getJSONObject(i);
+                if (!"Expense".equals(item.getString("kind"))) continue;
+                String id = item.getString("id");
+                if (id.isEmpty()) throw new org.json.JSONException("Missing expense ID.");
+                ContentValues receipt = new ContentValues();
+                receipt.put("legacy_id", id);
+                receipt.put("original", item.toString());
+                if (db.insertWithOnConflict("preview_import", null, receipt,
+                        SQLiteDatabase.CONFLICT_IGNORE) == -1) continue;
+                Object raw = item.get("p");
+                if (!(raw instanceof Number)) throw new org.json.JSONException("Invalid expense amount.");
+                long amount = new BigDecimal(raw.toString()).longValueExact();
+                String shop = item.optString("shop");
+                String platform = item.optString("platform");
+                if (!platform.isEmpty()) shop = shop.isEmpty() ? platform : shop + " · " + platform;
+                save(0, item.getString("date"), item.getString("item"),
+                    BigDecimal.valueOf(amount, 2).toPlainString(), shop,
+                    item.optString("who"), item.optString("note"));
+                added++;
+            }
+            db.setTransactionSuccessful();
+            return added;
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public static long paise(String input) {

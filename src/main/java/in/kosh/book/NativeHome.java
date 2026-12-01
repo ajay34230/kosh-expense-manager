@@ -73,7 +73,8 @@ public final class NativeHome extends Activity {
         TextView balance = text(page, "", 28, true);
         action(page,"Add expense", () -> edit(0,new String[]{"","",LocalDate.now().toString(),"","",""}));
         action(page,"Open preview ledger and tools", () -> startActivity(new Intent(this,Home.class)));
-        text(page,"Previous records and reminders are in the preview ledger. This total covers native entries.",14,false);
+        action(page,"Copy preview expenses", this::confirmImport);
+        text(page,"Native totals cover expenses copied here and entries you add here. Other preview records stay in the preview ledger.",14,false);
         BigDecimal total = BigDecimal.ZERO;
         try (Cursor rows = store.entries()) {
             if (rows.getCount() == 0) text(page,"Your first expense will appear here.",16,false);
@@ -90,6 +91,22 @@ public final class NativeHome extends Activity {
         } catch (android.database.SQLException ex) {
             balance.setText("Ledger could not be opened");
         }
+    }
+
+    private void confirmImport() {
+        new AlertDialog.Builder(this).setTitle("Copy preview expenses?")
+            .setMessage("Copies cash expenses into the native ledger. Existing preview records remain available. Each saved preview expense ID can be copied once.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Copy", (dialog, which) -> {
+                try {
+                    int count = store.importPreviewExpenses(Bell.prefs(this).getString("state", ""));
+                    refresh();
+                    Toast.makeText(this, count + " new expenses copied", Toast.LENGTH_LONG).show();
+                } catch (org.json.JSONException | IllegalArgumentException | ArithmeticException |
+                        android.database.SQLException ex) {
+                    Toast.makeText(this, "Could not copy expenses. Preview entries are intact.", Toast.LENGTH_LONG).show();
+                }
+            }).show();
     }
 
     private void edit(long id, String[] values) {
