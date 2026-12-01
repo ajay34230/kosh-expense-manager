@@ -22,3 +22,5 @@ Run 46686739907 exposed an obsolete SDK package request; switched to the hosted 
 - Phase 03 is in progress. The native ledger offers an explicit copy of preview cash expenses. SQLite commits each import batch atomically and records preview IDs, so retrying or deleting a copied row does not duplicate it. Existing v1 native databases gain the import table without rebuilding the expense table.
 - The original preview JSON stays available, including loans, card purchases, SIPs, order fields, and reminder exceptions. Native migration of those entities and their links remains open. Preview backups did not carry receipt files.
 - Tools used: GitHub connector for source inspection and commit, SQLite schema upgrade and transaction APIs for implementation, Robolectric regression coverage and GitHub Actions for verification.
+
+- Verification: GitHub Actions run [46729251282](https://github.com/ajay34230/kosh-expense-manager/actions/runs/46729251282) passed assembleDebug and testDebugUnitTest, including duplicate prevention and rollback. Phone verification remains pending.
