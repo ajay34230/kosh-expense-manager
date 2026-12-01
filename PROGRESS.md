@@ -37,3 +37,8 @@ Run 46686739907 exposed an obsolete SDK package request; switched to the hosted 
 - The final reminder-fix build hit HTTP 429 during dependency resolution. Retry requested. The latest preview JavaScript passed the local Chromium checks above.
 
 - Retry passed for the final reminder fix. GitHub Actions assembled the debug APK, ran the unit tests, and uploaded the APK artifact.
+
+## Native and preview UI redesign
+- Native Overview, Accounts and Tools share persistent navigation, warm paper surfaces, serif headings and a green/gold summary. The seven bars show actual daily native spending over the last seven calendar days. Editing an entry recalculates the display. The preview and expense import are under Tools.
+- Restyled expense, transfer and account forms, transaction rows, and preview Home, Ledger, Analysis, Planner and More, including loan, SIP and card entry forms. Native and web motion follows platform reduced-motion settings.
+- Verification uses Android build and unit tests plus a populated native activity regression test. Physical-device appearance and motion remain to be checked.

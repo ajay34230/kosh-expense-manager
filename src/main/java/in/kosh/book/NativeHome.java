@@ -16,6 +16,10 @@ import java.util.Locale;
 
 public final class NativeHome extends Activity {
     private LedgerStore store;
+    private LedgerDesign design;
+    private LinearLayout navigation;
+    private ScrollView scroller;
+    private String destination = "Overview";
     private LinearLayout page;
     private AlertDialog editor;
     private EditText[] inputs;
@@ -27,17 +31,31 @@ public final class NativeHome extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         store = new LedgerStore(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        design = new LedgerDesign(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(LedgerDesign.PAPER);
+        getWindow().getDecorView().setSystemUiVisibility(0x2000 | 0x10);
+        getWindow().setStatusBarColor(LedgerDesign.PAPER);
+        getWindow().setNavigationBarColor(LedgerDesign.CREAM);
+        scroller = new ScrollView(this);
+        scroller.setFillViewport(true);
         page = column();
-        scroll.addView(page);
-        setContentView(scroll);
-        scroll.setOnApplyWindowInsetsListener((v,i) -> {
+        scroller.addView(page);
+        root.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
+        navigation = new LinearLayout(this);
+        navigation.setPadding(dp(10),dp(6),dp(10),dp(6));
+        navigation.setBackgroundColor(LedgerDesign.CREAM);
+        root.addView(navigation);
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v,i) -> {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
         });
-        refresh();
+        if(state != null && "Accounts".equals(state.getString("destination"))) showAccounts();
+        else if(state != null && "Tools".equals(state.getString("destination"))) showTools();
+        else refresh();
         if (state != null && state.containsKey("draft"))
             edit(state.getLong("id"), state.getStringArray("draft"));
     }
@@ -55,6 +73,7 @@ public final class NativeHome extends Activity {
         TextView label = new TextView(this);
         label.setText(value);
         label.setTextSize(size);
+        label.setTextColor(LedgerDesign.INK);
         if (bold) label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         parent.addView(label);
         return label;
@@ -63,37 +82,109 @@ public final class NativeHome extends Activity {
     private void action(LinearLayout parent, String name, Runnable callback) {
         Button button = new Button(this);
         button.setText(name);
-        button.setAllCaps(false);
+        design.button(button,true);
         button.setOnClickListener(v -> callback.run());
         parent.addView(button);
     }
 
-    private void refresh() {
+    private void startPage(String name, String title) {
+        destination=name;
         page.removeAllViews();
-        text(page, "Kosh", 32, true);
-        text(page, "Native expense ledger", 16, false);
-        TextView balance = text(page, "", 28, true);
-        action(page,"Add expense", () -> edit(0,new String[]{"","",LocalDate.now().toString(),"","",""}));
-        action(page,"Accounts and transfers", this::showAccounts);
-        action(page,"Open preview ledger and tools", () -> startActivity(new Intent(this,Home.class)));
-        action(page,"Copy preview expenses", this::confirmImport);
-        text(page,"Native totals cover expenses copied here and entries you add here. Other preview records stay in the preview ledger.",14,false);
-        BigDecimal total = BigDecimal.ZERO;
-        try (Cursor rows = store.entries()) {
-            if (rows.getCount() == 0) text(page,"Your first expense will appear here.",16,false);
-            while (rows.moveToNext()) {
-                long id = rows.getLong(0);
-                BigDecimal amount = BigDecimal.valueOf(rows.getLong(3),2);
-                total = total.add(amount);
-                String[] fields = {rows.getString(2),amount.toPlainString(),rows.getString(1),
-                        rows.getString(4),rows.getString(5),rows.getString(6),rows.getString(7)};
-                action(page,fields[0] + "   " + currency.format(amount) + "\n" +
-                    fields[2] + " · " + rows.getString(8) + (fields[4].isEmpty() ? "" : " · " + fields[4]), () -> edit(id,fields));
-            }
-            balance.setText("Spent  " + currency.format(total));
-        } catch (android.database.SQLException ex) {
-            balance.setText("Ledger could not be opened");
+        scroller.scrollTo(0,0);
+        navigation.removeAllViews();
+        for(String key : new String[]{"Overview","Accounts","Tools"}) {
+            boolean selected=key.equals(name);
+            TextView tab=design.label(key,14,selected?LedgerDesign.MOSS:LedgerDesign.MUTED,false);
+            tab.setSelected(selected);
+            tab.setFocusable(true);
+            tab.setGravity(android.view.Gravity.CENTER);
+            tab.setMinHeight(dp(48));
+            tab.setBackground(design.surface(selected?0xffe1ede3:LedgerDesign.CREAM,16,0));
+            tab.setOnClickListener(v->{
+                if(key.equals("Accounts")) showAccounts();
+                else if(key.equals("Tools")) showTools();
+                else refresh();
+            });
+            navigation.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
+        LinearLayout mast=new LinearLayout(this);
+        mast.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView brand=design.label("Kosh",26,LedgerDesign.INK,true);
+        brand.setTypeface(Typeface.create("serif",Typeface.BOLD_ITALIC));
+        mast.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        String date=LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM",Locale.getDefault()));
+        mast.addView(design.label(date,13,LedgerDesign.MUTED,false));
+        page.addView(mast);
+        design.gap(page,18);
+        page.addView(design.label(title,34,LedgerDesign.INK,true));
+        design.gap(page,14);
+    }
+
+    private void section(String title) {
+        design.gap(page,22);
+        page.addView(design.label(title,23,LedgerDesign.INK,true));
+        design.gap(page,9);
+    }
+
+    private void refresh() {
+        startPage("Overview","Overview");
+        LinearLayout hero=column();
+        android.graphics.drawable.GradientDrawable gradient=new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff123c33,0xff225f4d});
+        gradient.setCornerRadius(dp(23));
+        hero.setBackground(gradient);
+        page.addView(hero);
+        hero.addView(design.label("Total spent · all time",14,0xffd2e5d6,false));
+        TextView totalLabel=design.label("",38,LedgerDesign.CREAM,true);
+        hero.addView(totalLabel);
+        design.gap(hero,14);
+        BigDecimal total=BigDecimal.ZERO;
+        long[] week=new long[7];
+        LocalDate today=LocalDate.now();
+        design.gap(page,12);
+        action(page,"＋  Add expense",()->edit(0,new String[]{"","",today.toString(),"","",""}));
+        section("Expense history");
+        LinearLayout list=design.panel(page);
+        try(Cursor rows=store.entries()) {
+            if(rows.getCount()==0) {
+                LinearLayout empty=column();
+                empty.addView(design.label("No expenses yet",19,LedgerDesign.INK,true));
+                empty.addView(design.label("Add an expense to start your ledger.",14,LedgerDesign.MUTED,false));
+                list.addView(empty);
+            }
+            while(rows.moveToNext()) {
+                long id=rows.getLong(0), paise=rows.getLong(3);
+                String day=rows.getString(1), title=rows.getString(2), person=rows.getString(5);
+                BigDecimal value=BigDecimal.valueOf(paise,2);
+                total=total.add(value);
+                long age=java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(day),today);
+                if(age>=0 && age<7) week[6-(int)age]+=paise;
+                String[] fields={title,value.toPlainString(),day,rows.getString(4),person,
+                    rows.getString(6),rows.getString(7)};
+                design.row(list,title,day+" · "+rows.getString(8)+(person.isEmpty()?"":" · "+person),
+                    amount(paise),"↗",()->edit(id,fields));
+            }
+            totalLabel.setText(currency.format(total));
+            hero.addView(design.label("Past seven days",12,LedgerDesign.GOLD,false));
+            hero.addView(new LedgerDesign.WeekChart(this,week,today,currency),
+                new LinearLayout.LayoutParams(-1,dp(43)));
+        } catch(android.database.SQLException ex) { totalLabel.setText("Ledger unavailable"); }
+        design.enter(hero,0);
+        design.enter(list,2);
+    }
+
+    private void showTools() {
+        startPage("Tools","Ledger tools");
+        LinearLayout tools=design.panel(page);
+        design.row(tools,"Preview ledger","Loans, cards, SIPs, reports and planner","","↗",
+            ()->startActivity(new Intent(this,Home.class)));
+        design.row(tools,"Copy preview expenses","Import cash expenses into this ledger","","↓",this::confirmImport);
+        design.enter(tools,0);
+    }
+
+    @Override public void onBackPressed() {
+        if(!destination.equals("Overview")) refresh();
+        else super.onBackPressed();
     }
 
     private String amount(long paise) {
@@ -101,10 +192,10 @@ public final class NativeHome extends Activity {
     }
 
     private void showAccounts() {
-        page.removeAllViews();
-        action(page,"Back to expenses",this::refresh);
-        text(page,"Accounts",28,true);
+        startPage("Accounts","Accounts");
         action(page,"Add account",() -> editAccount(0,"","Bank","0",false));
+        design.gap(page,12);
+        LinearLayout accounts=design.panel(page);
         try (Cursor rows = store.accounts()) {
             while (rows.moveToNext()) {
                 long id = rows.getLong(0);
@@ -112,19 +203,22 @@ public final class NativeHome extends Activity {
                 String kind = rows.getString(2);
                 String opening = BigDecimal.valueOf(rows.getLong(3),2).toPlainString();
                 boolean archived = rows.getInt(4) != 0;
-                action(page,name + " · " + kind + (archived ? " · Archived" : "") +
-                    "   " + amount(rows.getLong(5)), () -> editAccount(id,name,kind,opening,archived));
+                design.row(accounts,name,kind+(archived?" · Archived":""),amount(rows.getLong(5)),
+                    "Cash".equals(kind)?"₹":"▤",()->editAccount(id,name,kind,opening,archived));
             }
         }
-        text(page,"Transfers",24,true);
+        design.enter(accounts,0);
+        section("Transfers");
         action(page,"New transfer",() -> editTransfer(0,LocalDate.now().toString(),1,0,"",""));
+        design.gap(page,10);
+        LinearLayout transfers=design.panel(page);
         try (Cursor rows = store.transfers()) {
             while (rows.moveToNext()) {
                 long id = rows.getLong(0), from = rows.getLong(2), to = rows.getLong(3);
                 String date = rows.getString(1), note = rows.getString(5);
                 String value = BigDecimal.valueOf(rows.getLong(4),2).toPlainString();
-                action(page,rows.getString(6) + " → " + rows.getString(7) + "  " +
-                    amount(rows.getLong(4)) + "\n" + date,() -> editTransfer(id,date,from,to,value,note));
+                design.row(transfers,rows.getString(6)+" → "+rows.getString(7),date,amount(rows.getLong(4)),
+                    "⇄",()->editTransfer(id,date,from,to,value,note));
             }
         }
     }
@@ -168,6 +262,7 @@ public final class NativeHome extends Activity {
         field.setId(android.view.View.generateViewId());
         label.setLabelFor(field.getId());
         field.setSingleLine(true);
+        design.field(field);
         field.setText(value);
         layout.addView(field);
         return field;
@@ -216,10 +311,24 @@ public final class NativeHome extends Activity {
         if (remove != null) dialog.setNeutralButton("Delete",null);
         AlertDialog box = dialog.create();
         box.show();
+        polish(box,form);
         box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> runChange(box,error,save));
         if (remove != null) box.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
             new AlertDialog.Builder(this).setTitle("Delete this transfer?")
                 .setNegativeButton("Keep",null).setPositiveButton("Delete",(d,w) -> runChange(box,error,remove)).show());
+    }
+
+    private void polish(AlertDialog box, LinearLayout form) {
+        box.getWindow().setBackgroundDrawable(design.shape(LedgerDesign.CREAM,22,0));
+        box.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        for(int which:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_NEUTRAL}){
+            Button control=box.getButton(which);
+            if(control!=null) {
+                control.setAllCaps(false);
+                control.setTextColor(which==AlertDialog.BUTTON_NEUTRAL?0xff973c30:LedgerDesign.MOSS);
+            }
+        }
+        design.enter(form,0);
     }
 
     private void runChange(AlertDialog dialog, TextView error, Runnable change) {
@@ -264,6 +373,7 @@ public final class NativeHome extends Activity {
             field.setId(android.view.View.generateViewId());
             label.setLabelFor(field.getId());
             field.setSingleLine(true);
+        design.field(field);
             if (i==1) field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
             field.setText(values[i]);
             inputs[i] = field;
@@ -279,6 +389,7 @@ public final class NativeHome extends Activity {
         if (id!=0) builder.setNeutralButton("Delete",null);
         editor = builder.create();
         editor.show();
+        polish(editor,form);
         editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String[] data = draft();
             try {
@@ -306,6 +417,7 @@ public final class NativeHome extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putString("destination",destination);
         if (editor!=null && editor.isShowing()) {state.putLong("id",activeId);state.putStringArray("draft",draft());}
     }
     @Override protected void onDestroy() {store.close();super.onDestroy();}

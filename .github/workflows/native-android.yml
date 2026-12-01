@@ -25,3 +25,8 @@ jobs:
           name: kosh-native-debug
           path: build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kosh-ui-previews
+          path: build/ui-previews/*.png
+          if-no-files-found: error
