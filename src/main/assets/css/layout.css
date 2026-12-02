@@ -34,9 +34,9 @@ svg.i { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-widt
 /* 2 · App bar & bottom navigation ----------------------------------------- */
 .appbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 6px; }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 28px var(--font-display); letter-spacing: -1.5px; }
-.brand .mark { width: 36px; height: 36px; border-radius: 11px; background: var(--hero-a);
-               display: grid; place-items: center; box-shadow: var(--shadow-1); }
-.brand .mark svg { width: 22px; height: 22px; }
+.brand .mark { width: 38px; height: 38px; border-radius: 12px; overflow: hidden; display: block; box-shadow: var(--shadow-1); }
+.brand .mark svg { width: 100%; height: 100%; display: block; }
+.brand .mark .k-anim, .brand .mark .k-mark * { animation: none; }
 .greet { text-align: right; line-height: 1.2; }
 .greet b { display: block; font-size: 13px; }
 
@@ -350,8 +350,9 @@ label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; mar
 .empty b { display: block; font-size: 16px; margin-bottom: 2px; }
 
 /* Splash ------------------------------------------------------------------- */
-#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--hero-a); }
-#splash svg { width: 92px; height: 92px; }
+#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 42%, #1F7A62, #0A3A31 70%); }
+#splash svg { width: 150px; height: 150px; overflow: visible; }
 #splash p { color: #e6c47acc; font: 600 26px var(--font-display); letter-spacing: -1px; text-align: center; margin-top: 12px; }
 
 /* 10 · Print (Save PDF) ---------------------------------------------------- */

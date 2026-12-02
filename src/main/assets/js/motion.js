@@ -102,5 +102,5 @@ function shake(el) {
 function hideSplash() {
   const s = $('#splash');
   if (!s) return;
-  setTimeout(() => { s.classList.add('done'); setTimeout(() => s.remove(), 600); }, reducedMotion() ? 0 : 900);
+  setTimeout(() => { s.classList.add('done'); setTimeout(() => s.remove(), 600); }, reducedMotion() ? 0 : 1500); // long enough for the logo animation
 }
