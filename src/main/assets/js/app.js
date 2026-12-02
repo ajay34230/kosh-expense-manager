@@ -41,12 +41,13 @@ function go(tab) {
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(animate) {
   const choice = db.settings.theme || 'auto';
-  const dark = choice === 'dark' || (choice === 'auto' && (Device && Device.isNight ? Device.isNight() : darkQuery.matches));
+  const dark = choice !== 'anime' && choice === 'dark' || (choice === 'auto' && (Device && Device.isNight ? Device.isNight() : darkQuery.matches));
   const root = document.documentElement;
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
-  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.theme = choice === 'anime' ? 'anime' : dark ? 'dark' : 'light';
+  choice === 'anime' ? Anime.start() : Anime.stop();
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-  if (Device && Device.chrome) Device.chrome(bg, !dark); // match Android status/nav bars
+  if (Device && Device.chrome) Device.chrome(choice === 'anime' ? '#ffd9ec' : bg, !dark || choice === 'anime'); // match Android status/nav bars
 }
 darkQuery.addEventListener?.('change', () => applyTheme(true));
 
@@ -155,5 +156,7 @@ function banner(iconName, title, text, onTap) {
 applyTheme(false);
 render();
 hideSplash();
-setTimeout(showDueAlert, 1200);
+if (recoveredFromBackup) setTimeout(() => banner('shield', 'Data recovered',
+  db.entries.length ? 'Your latest save was damaged, so Kosh opened the copy before it.' : 'Saved data was damaged. Restore a backup from Accounts.', () => go('More')), 1000);
+else setTimeout(showDueAlert, 1200);
 setTimeout(autoBackup, 2000);

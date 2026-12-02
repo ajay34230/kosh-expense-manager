@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android 12+ system splash: K icon on brand green, then the in-app animated splash -->
+    <style name="Kosh" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/brand_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/brand_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
+    </style>
+</resources>

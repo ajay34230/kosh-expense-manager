@@ -219,7 +219,7 @@ function moreScreen() {
         <span class="grow"><span class="title">${esc(n)}</span><span class="meta">Unpaid balance</span></span><span class="amt num">${money(b)}</span></div>`).join('')}</div>` : ''}
 
     <h2>Appearance</h2>
-    <div class="card">${segmented('theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], db.settings.theme)}</div>
+    <div class="card">${segmented('theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['anime', 'Anime ✿']], db.settings.theme)}</div>
 
     <h2>Budgets</h2>
     <div class="card" style="display:flex;gap:14px;align-items:center"><span class="tile invest">${icon('target')}</span>

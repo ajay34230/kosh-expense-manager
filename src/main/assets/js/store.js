@@ -77,11 +77,25 @@ function validateBook(b) {
 
 /* ---- Persistence --------------------------------------------------------- */
 
+/**
+ * Load the book. Every save also keeps the copy before it, so if the latest
+ * copy is ever damaged we fall back to the previous good one instead of
+ * showing an empty book.
+ */
+let recoveredFromBackup = false;
 function loadBook() {
-  try {
-    const raw = Device ? Device.read() : localStorage.getItem('kosh');
-    return raw ? upgrade(JSON.parse(raw)) : emptyBook();
-  } catch { return emptyBook(); }
+  const latest = Device ? Device.read() : localStorage.getItem('kosh');
+  const previous = Device ? (Device.readPrevious ? Device.readPrevious() : '') : localStorage.getItem('kosh_prev');
+  for (const [raw, isPrev] of [[latest, false], [previous, true]]) {
+    if (!raw) continue;
+    try {
+      const b = validateBook(JSON.parse(raw));
+      recoveredFromBackup = isPrev && !!latest;
+      return b;
+    } catch { /* try the next copy */ }
+  }
+  recoveredFromBackup = !!latest;
+  return emptyBook();
 }
 
 let db = loadBook();
@@ -96,7 +110,7 @@ function commit(change) {
   const s = JSON.stringify(next);
   try {
     if (Device) { if (!Device.save(s)) throw new Error(); }
-    else localStorage.setItem('kosh', s);
+    else { localStorage.setItem('kosh_prev', localStorage.getItem('kosh') || ''); localStorage.setItem('kosh', s); }
     db = next;
     return true;
   } catch {

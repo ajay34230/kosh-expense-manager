@@ -265,6 +265,30 @@ def cloud_test(pw):
     print('PASS: Google sign-in, backup now, keep-newest pruning, list, tick-to-delete, restore, auto backup')
 
 
+def recovery_and_theme_test(pw):
+    browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    page = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce').new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(INDEX)
+    page.wait_for_selector('#splash', state='detached')
+    page.evaluate("commit(b => b.entries.push({id:'1-1', kind:'Income', p:100, date:today()}))")
+    page.evaluate("commit(b => b.entries.push({id:'1-2', kind:'Income', p:200, date:today()}))")
+    page.evaluate("localStorage.setItem('kosh', '{broken')")          # damage the latest save
+    page.reload(); page.wait_for_selector('#splash', state='detached')
+    assert page.evaluate('db.entries.length') == 1 and page.evaluate('recoveredFromBackup')
+    page.click('#nav button[data-value="More"]')
+    page.click('label:has([name=theme][value=anime]) span')            # anime scenery on/off
+    assert page.evaluate("document.documentElement.dataset.theme") == 'anime'
+    assert page.evaluate("document.querySelectorAll('#anime-sky .petal').length") == 18
+    page.click('label:has([name=theme][value=dark]) span')
+    assert not page.evaluate("document.querySelector('#anime-sky')")
+    assert not errors, errors
+    browser.close()
+    print('PASS: damaged-save recovery, anime theme on/off')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         cloud_test(pw)
+        recovery_and_theme_test(pw)

@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.print.PrintManager;
 import android.view.View;
 import android.view.WindowInsetsController;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -63,7 +64,18 @@ public class Home extends Activity {
         web.addJavascriptInterface(new Bridge(), "Device");
         web.loadUrl("file:///android_asset/index.html");
 
+        // Android 13+ back gesture (required when targeting Android 16).
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+
         Bell.scan(this, true);
+    }
+
+    /** Ask the web UI to close a sheet / go Home first; leave the app only if it didn't. */
+    private void handleBack() {
+        web.evaluateJavascript("back()", handled -> { if (!"true".equals(handled)) moveTaskToBack(true); });
     }
 
     /** Colour the area behind the system bars and pick light/dark bar icons. */
@@ -92,9 +104,7 @@ public class Home extends Activity {
     /** Android back: close the open sheet, then go to Home, then leave. */
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() {
-        web.evaluateJavascript("back()", handled -> { if ("false".equals(handled)) super.onBackPressed(); });
-    }
+    public void onBackPressed() { handleBack(); } // Android 12 and lower
 
     /** Methods the web UI can call as window.Device.*  */
     public class Bridge {
@@ -102,8 +112,14 @@ public class Home extends Activity {
             return Bell.prefs(Home.this).getString("state", "");
         }
 
+        /** The copy saved before the latest one, used if the latest is ever damaged. */
+        @JavascriptInterface public String readPrevious() {
+            return Bell.prefs(Home.this).getString("state_prev", "");
+        }
+
         @JavascriptInterface public boolean save(String state) {
-            boolean ok = Bell.prefs(Home.this).edit().putString("state", state).commit();
+            String old = Bell.prefs(Home.this).getString("state", "");
+            boolean ok = Bell.prefs(Home.this).edit().putString("state_prev", old).putString("state", state).commit();
             if (ok) Bell.scan(Home.this, false); // reschedule alarms for the new rules
             return ok;
         }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto Backup (Android 12+): copy Kosh's book to the user's Google account. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="book.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="book.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -91,3 +91,34 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / .3), 0 4px 14px rgb(0 0 0 / .25);
   --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
 }
+
+/* Anime theme — pastel sakura sky. Animated scenery lives in css/anime.css. */
+:root[data-theme="anime"] {
+  color-scheme: light;
+  --bg:        #fff4f8;
+  --surface:   rgb(255 255 255 / .78);
+  --surface-2: #fde7f0;
+  --line:      #f6cfe0;
+  --ink:   #3a2350;
+  --dim:   #7a5f8f;
+  --faint: #b39cc4;
+  --brand:      #e05297;
+  --brand-ink:  #ffffff;
+  --brand-soft: #ffe0ef;
+  --hero-a:     #6d4bd8;
+  --hero-b:     #e05297;
+  --gold:       #ffd36e;
+  --gold-soft:  #fff1c9;
+  --gold-ink:   #8a5a00;
+  --good:        #1f9e7a;
+  --good-soft:   #d8f5ea;
+  --warn:        #c27a00;
+  --warn-soft:   #fff0cc;
+  --danger:      #d93d5f;
+  --danger-soft: #ffe0e7;
+  --r-md: 20px;
+  --r-lg: 28px;
+  --shadow-1: 0 2px 6px rgb(224 82 151 / .10), 0 8px 24px rgb(109 75 216 / .10);
+  --shadow-2: 0 4px 10px rgb(224 82 151 / .16), 0 18px 44px rgb(109 75 216 / .22);
+  --font-display: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}

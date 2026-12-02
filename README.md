@@ -11,7 +11,7 @@ Kosh is an offline expense manager for a family. You can record what you spend a
 | **Analysis** | Spending for any day, week, month, quarter, half year, year, financial year or all time, compared with the previous period. Category split chart, budget rings, rankings by person, shop, platform, food occasion, food type and channel. Save as PDF or CSV |
 | **Planner** | **Weekly, monthly or yearly** reminders that run until removed, for a number of payments, or until a date. You can skip or restore single dates, use **Mark paid** to record the payment, and see progress through instalments |
 | **Google Drive backup** | Free backups to a private Kosh folder in your own Google Drive. **Back up now**, automatic **daily or weekly** backup with a **reminder** notification if it's missed, a **list of backups** (tap to restore, tick several to delete), and **keeps the newest 15** by default (change it with − / +) |
-| **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light or Dark theme**, and backup and restore |
+| **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light, Dark or Anime theme** (sakura sky, falling petals, tap sparkles), and backup and restore |
 
 Entry types: Expense, Card purchase, Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
 
@@ -32,13 +32,15 @@ src/main/
     ├── css/
     │   ├── theme.css    ALL colours, radii, shadows, timings (light + dark)
     │   ├── layout.css   Components, numbered by section
-    │   └── motion.css   Every animation, plus the reduced-motion switch
+    │   ├── motion.css   Every animation, plus the reduced-motion switch
+    │   └── anime.css    Anime theme scenery
     └── js/              Loaded in this order:
         ├── core.js      Helpers: formatting, dates, icons
         ├── store.js     Data model, saving, upgrades, money maths, periods
         ├── schedule.js  Reminder date rules
         ├── motion.js    Count-up, ripple, sheet open/close, toast, splash
         ├── charts.js    Split bar, ranked bars, budget rings, empty states
+        ├── anime.js     Petals, clouds and tap sparkles for the Anime theme
         ├── forms.js     Entry, reminder, budget and restore sheets
         ├── cloud.js     Google Drive backup card, backups list, auto backup
         ├── screens.js   One function per tab
@@ -62,6 +64,12 @@ Records are stored in app-private preferences as JSON (`v: 2`). Backups made wit
 4. Under **Clients**, create an **Android** client with package name `in.kosh.book` and SHA-1 `73:C6:3A:09:04:17:14:18:54:E7:5A:93:04:CB:A3:4B:44:96:4B:75`. That fingerprint belongs to `keys/debug.keystore`, which every build uses.
 
 You don't need to put a client ID or secret in the code. Google matches the app by package name and SHA-1. While the app is in "Testing", only the test users you add can sign in.
+
+## Releasing on Google Play
+- `store/` holds the listing text (English and Hindi), Data safety answers, a 512 px icon, the feature graphic and 1080×1920 screenshots.
+- The privacy policy is in `docs/privacy.html`. To publish it, turn on GitHub Pages under Settings → Pages, using branch `main` and folder `/docs`.
+- The **signed release bundle (AAB)** builds automatically once two repository secrets exist: `KOSH_KEYSTORE_BASE64` and `KOSH_KEYSTORE_PASSWORD`. The keystore alias must be `kosh`.
+- Data safety: no damaged save ever opens as an empty book, because each save keeps the previous copy. Android Auto Backup is also turned on.
 
 ## Build
 - **GitHub Actions:** every push runs the smoke test and builds a debug APK. You can download it from the run's **Artifacts** section (`Kosh-debug-apk`).
