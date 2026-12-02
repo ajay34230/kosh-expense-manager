@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Kosh · Fun theme — chunky cartoon "sticker" style with day / night skies.
+   data-theme="fun" + data-tod="day" | "night" (set by js/fun.js).
+   Action animations (money flying, coin rain, PAID stamp …) live at the end.
+   ========================================================================== */
+
+:root[data-theme="fun"] {
+  color-scheme: light;
+  --bg: #fff4d6; --surface: #ffffff; --surface-2: #fff0c2; --line: #1d1b3a; --outline: #1d1b3a;
+  --ink: #1d1b3a; --dim: #4d4870; --faint: #8a85ad;
+  --brand: #ff5c8a; --brand-ink: #ffffff; --brand-soft: #ffe1ea;
+  --hero-a: #48b7ff; --hero-b: #9be3ff;
+  --gold: #ffd23f; --gold-soft: #fff1b8; --gold-ink: #7a5b00;
+  --good: #14a46c; --good-soft: #d4f7e6; --warn: #e08a00; --warn-soft: #ffeac2; --danger: #e8364f; --danger-soft: #ffdde2;
+  --r-sm: 12px; --r-md: 20px; --r-lg: 26px;
+  --shadow-1: 4px 4px 0 var(--outline); --shadow-2: 6px 6px 0 var(--outline);
+  --font-display: "Trebuchet MS", system-ui, sans-serif;
+}
+:root[data-theme="fun"][data-tod="night"] {
+  color-scheme: dark;
+  --bg: #1b1640; --surface: #2c2566; --surface-2: #3a3180; --line: #0b0820; --outline: #0b0820;
+  --ink: #fff6dc; --dim: #cfc6ff; --faint: #9389d6;
+  --brand: #ffd23f; --brand-ink: #1b1640; --brand-soft: #4a3f99;
+  --hero-a: #2b2670; --hero-b: #5a47b8;
+  --gold-soft: #4d4196; --gold-ink: #ffe27a; --good-soft: #234d52; --warn-soft: #4f3f2a; --danger-soft: #57304a;
+}
+
+/* Sticker look: thick outline + hard offset shadow; press = sink into shadow */
+[data-theme="fun"] :is(.card, .list, .stat, .quick button, .add-tile, .stepper, .period-label, .hero, nav#nav, dialog#sheet, .due-alert, #toast) {
+  border: 2.5px solid var(--outline) !important; box-shadow: var(--shadow-1); }
+[data-theme="fun"] :is(.btn, .chip, .fpill, .pchip span, .chip-radio span, .icon-btn, .fab, .kind-grid span) {
+  border: 2.5px solid var(--outline) !important; box-shadow: 3px 3px 0 var(--outline); font-weight: 800; }
+[data-theme="fun"] :is(.btn, .chip, .icon-btn, .fab, .quick button, .add-tile, .row):active {
+  transform: translate(3px, 3px) !important; box-shadow: 0 0 0 var(--outline) !important; }
+[data-theme="fun"] .btn.primary { background: var(--brand); color: var(--brand-ink); }
+[data-theme="fun"] .row + .row { border-top: 2px dashed var(--outline); }
+[data-theme="fun"] .tile { border-radius: 50%; border: 2px solid var(--outline); }
+[data-theme="fun"] input, [data-theme="fun"] select { border: 2.5px solid var(--outline); }
+[data-theme="fun"] h1, [data-theme="fun"] h2 { font-family: var(--font-display); font-weight: 900; letter-spacing: -.5px; }
+[data-theme="fun"] h1 { display: inline-block; background: linear-gradient(transparent 62%, var(--gold) 62% 88%, transparent 88%); padding: 0 4px; transform: rotate(-1.5deg); }
+[data-theme="fun"] .fab { border-radius: 50%; background: var(--brand); color: var(--brand-ink); animation: fab-in .6s .25s var(--ease-spring) backwards, wiggle 3.5s 2s ease-in-out infinite; }
+@keyframes wiggle { 0%, 88%, 100% { rotate: 0deg; } 91% { rotate: -12deg; } 94% { rotate: 10deg; } 97% { rotate: -5deg; } }
+[data-theme="fun"] nav#nav { background: var(--surface); }
+[data-theme="fun"] nav#nav .indicator { background: var(--gold); border: 2px solid var(--outline); border-radius: 14px; }
+[data-theme="fun"][data-tod="night"] nav#nav .indicator { color: var(--brand-ink); }
+[data-theme="fun"] nav#nav button.on { color: var(--ink); }
+[data-theme="fun"][data-tod="night"] nav#nav button.on { color: #1b1640; }
+[data-theme="fun"] .chip.on, [data-theme="fun"] .chip-radio input:checked + span { background: var(--gold); color: #1d1b3a; }
+[data-theme="fun"] .stagger > * { animation-name: boing; }
+@keyframes boing { 0% { opacity: 0; transform: scale(.6) rotate(-4deg); } 60% { transform: scale(1.05) rotate(1deg); } 80% { transform: scale(.98); } }
+[data-theme="fun"] .add-tile:nth-child(odd) { rotate: -1.2deg; } [data-theme="fun"] .add-tile:nth-child(even) { rotate: 1.2deg; }
+
+/* Hero = sky: cartoon sun + cloud by day, moon + stars at night */
+[data-theme="fun"] .hero { background: linear-gradient(180deg, var(--hero-a), var(--hero-b)); color: #1d1b3a; animation: none; }
+[data-theme="fun"][data-tod="night"] .hero { color: #fff6dc; }
+[data-theme="fun"] .hero small, [data-theme="fun"] .hero .metrics small { color: inherit; opacity: .8; }
+[data-theme="fun"] .hero .metrics { border-top: 2px dashed currentColor; }
+[data-theme="fun"] .hero::before { width: 52px; height: 52px; right: 16px; top: 12px; border: 2.5px solid var(--outline);
+  background: #ffd23f; box-shadow: 0 0 0 8px #ffd23f55, 0 0 0 16px #ffd23f22; animation: sun-spin 12s linear infinite; }
+@keyframes sun-spin { 50% { transform: scale(1.08); } to { transform: rotate(360deg); } }
+[data-theme="fun"] .hero::after { width: 64px; height: 22px; left: auto; right: 74px; bottom: auto; top: 10px; border-radius: 22px;
+  background: #fff; border: 2.5px solid var(--outline); animation: cloud-bob 6s ease-in-out infinite; }
+@keyframes cloud-bob { 50% { translate: -18px 4px; } }
+[data-theme="fun"][data-tod="night"] .hero::before { background: transparent; border: 0; box-shadow: inset -16px -6px 0 0 #fff1b8; animation: moon 5s ease-in-out infinite; }
+[data-theme="fun"][data-tod="night"] .hero::after { width: 3px; height: 3px; border: 0; top: 30px; right: 120px; background: #fff;
+  box-shadow: 40px 20px #fff, -60px 40px #fff, 90px 70px #fff, -110px 10px #fff, 20px 90px #fff8; animation: twinkle 1.8s ease-in-out infinite alternate; }
+[data-theme="fun"] .hero .shine { display: none; }
+
+/* Day / night toggle in the header (only visible in this theme) */
+#todToggle { display: none; }
+[data-theme="fun"] #todToggle { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; font-size: 22px;
+  background: var(--gold); border: 2.5px solid var(--outline); box-shadow: 3px 3px 0 var(--outline); margin-left: auto; margin-right: 10px; }
+[data-theme="fun"] #todToggle.spin { animation: tod-spin .6s var(--ease-spring); }
+@keyframes tod-spin { from { transform: rotate(-200deg) scale(.4); } }
+[data-theme="fun"] body { transition: background-color .6s ease; }
+
+/* ---- Action animations (js/fun.js → celebrate) ----------------------------- */
+#fun-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+.fx { position: absolute; font-size: 34px; line-height: 1; will-change: transform; }
+.fx-fly   { animation: fx-fly 1.4s cubic-bezier(.3, .1, .4, 1) forwards; }
+@keyframes fx-fly { 0% { transform: translate(0, 0) scale(.4) rotate(0); opacity: 0; } 15% { opacity: 1; transform: translate(0, -20px) scale(1.2); }
+  100% { transform: translate(var(--x), var(--y)) scale(.8) rotate(var(--r)); opacity: 0; } }
+.fx-rain  { top: -50px; animation: fx-rain var(--d, 1.2s) cubic-bezier(.5, 0, .7, 1) forwards; animation-delay: var(--delay, 0s); }
+@keyframes fx-rain { 80% { opacity: 1; } to { transform: translateY(105vh) rotate(var(--r)); opacity: 0; } }
+.fx-float { animation: fx-float 1.6s ease-out forwards; animation-delay: var(--delay, 0s); }
+@keyframes fx-float { 0% { transform: scale(0); opacity: 0; } 20% { transform: scale(1.2); opacity: 1; } 100% { transform: translate(var(--x), -260px) scale(.9); opacity: 0; } }
+.fx-stamp { left: 50%; top: 40%; font: 900 54px var(--font-display); color: var(--danger); border: 6px solid currentColor; border-radius: 14px;
+  padding: 4px 18px; background: #ffffffd9; animation: fx-stamp 1.5s var(--ease-spring) forwards; }
+@keyframes fx-stamp { 0% { transform: translate(-50%, -50%) scale(3) rotate(-25deg); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1) rotate(-12deg); opacity: 1; }
+  80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(-12deg); opacity: 0; } }
+.fx-grow  { left: 50%; top: 45%; font-size: 90px; animation: fx-grow 1.6s var(--ease-spring) forwards; }
+@keyframes fx-grow { 0% { transform: translate(-50%, -20%) scale(0); } 30% { transform: translate(-50%, -50%) scale(.6); }
+  60% { transform: translate(-50%, -50%) scale(1.15); } 85% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.fx-swipe { top: 45%; left: -80px; font-size: 64px; animation: fx-swipe 1.1s cubic-bezier(.6, 0, .3, 1) forwards; }
+@keyframes fx-swipe { 50% { transform: translateX(55vw) rotate(-10deg) scale(1.2); } 100% { transform: translateX(120vw) rotate(10deg); } }
+.fx-poof  { animation: fx-poof .7s ease-out forwards; }
+@keyframes fx-poof { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
+.fx-pop   { font-size: 22px; animation: fx-pop .65s var(--ease-out) forwards; }
+@keyframes fx-pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 1; } 100% { transform: translate(calc(-50% + var(--x)), calc(-50% - 50px)) scale(1.1) rotate(var(--r)); opacity: 0; } }
+.fx-shake { animation: fx-shake .45s ease-in-out; }
+@keyframes fx-shake { 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+
+@media (prefers-reduced-motion: reduce) { #fun-layer { display: none; } }

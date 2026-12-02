@@ -1,0 +1,90 @@
+/* ==========================================================================
+   Kosh · Anime theme scenery (only active with data-theme="anime").
+   Layers, back to front:  twilight sky → stars → clouds → glowing petals
+   (created by js/anime.js) → app.  Tap sparkles come from anime.js too.
+   Everything stops for "Remove animations" (see motion.css).
+   ========================================================================== */
+
+[data-theme="anime"] body {
+  background: linear-gradient(180deg, #0b0a2a 0%, #241a5e 40%, #3b2178 70%, #5a2a7a 100%) fixed;
+  background-size: 100% 300%;
+  animation: sky 24s ease-in-out infinite alternate;
+}
+@keyframes sky { to { background-position: 0 100%; } }
+
+/* Scenery layer */
+#anime-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+[data-theme="anime"] .appbar, [data-theme="anime"] main { position: relative; z-index: 1; }
+
+/* Twinkling background stars (created by anime.js) */
+.star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff;
+        box-shadow: 0 0 6px #fff; animation: twinkle var(--d, 3s) ease-in-out infinite alternate; animation-delay: var(--delay, 0s); }
+.shooting { position: absolute; top: 12%; left: 70%; width: 120px; height: 2px; border-radius: 2px; opacity: 0;
+            background: linear-gradient(90deg, #fff, transparent); rotate: -28deg; animation: shoot 9s ease-in 3s infinite; }
+@keyframes shoot { 0% { opacity: 0; translate: 0 0; } 3% { opacity: 1; } 10%, 100% { opacity: 0; translate: -340px 180px; } }
+
+/* Soft clouds */
+.cloud { position: absolute; width: 180px; height: 56px; border-radius: 60px; background: rgb(160 120 255 / .22); filter: blur(2px);
+         animation: drift linear infinite; }
+.cloud::before, .cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
+.cloud::before { width: 80px; height: 80px; left: 26px; top: -38px; }
+.cloud::after  { width: 100px; height: 100px; right: 22px; top: -52px; }
+@keyframes drift { from { transform: translateX(-260px) scale(var(--s, 1)); } to { transform: translateX(calc(100vw + 60px)) scale(var(--s, 1)); } }
+
+/* Sakura petals: fall, sway and spin (size/speed/position set inline per petal) */
+.petal { position: absolute; top: -30px; width: 14px; height: 11px; border-radius: 13px 1px 13px 1px;
+         background: linear-gradient(135deg, #8ff3ff, #ff7ac0); opacity: .8; box-shadow: 0 0 8px #6fe9ff;
+         animation: fall var(--d, 11s) linear infinite, sway var(--w, 3s) ease-in-out infinite alternate; animation-delay: var(--delay, 0s); }
+@keyframes fall { to { top: 105vh; rotate: 540deg; } }
+@keyframes sway { from { translate: -26px 0; } to { translate: 26px 0; } }
+
+/* Glassy cards */
+[data-theme="anime"] .card, [data-theme="anime"] .list, [data-theme="anime"] .stat,
+[data-theme="anime"] .quick button, [data-theme="anime"] .stepper, [data-theme="anime"] .chip:not(.on), [data-theme="anime"] nav#nav {
+  backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+[data-theme="anime"] input, [data-theme="anime"] select { background: rgb(15 10 45 / .55); }
+[data-theme="anime"] select option { background: #1d1648; }
+[data-theme="anime"] .chip.on { background: linear-gradient(135deg, #2fd8ff, #b44dff); border-color: transparent; color: #12102e; }
+[data-theme="anime"] dialog#sheet { background: #1d1648f5; }
+[data-theme="anime"] .sheet-head { background: transparent; }
+[data-theme="anime"] h1 { background: linear-gradient(90deg, #2fd8ff, #b44dff, #ff7ac0, #ffd166, #2fd8ff); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer-text 6s linear infinite; }
+@keyframes shimmer-text { to { background-position: 300% 0; } }
+
+/* Hero: night-sky card with twinkling stars and a crescent moon */
+[data-theme="anime"] .hero { background: linear-gradient(160deg, #3a1c8f 0%, #b44dff 45%, #ff7a8a 78%, #ffb35c 100%); background-size: 200% 200%; }
+[data-theme="anime"] .hero::before { width: 58px; height: 58px; right: 22px; top: 18px; border: 0;
+  box-shadow: inset -13px -6px 0 0 #fff2c2; background: transparent; animation: moon 5s ease-in-out infinite; }
+@keyframes moon { 50% { transform: translateY(-6px) rotate(-8deg); filter: drop-shadow(0 0 12px #fff2c2); } }
+[data-theme="anime"] .hero .shine { background:
+  radial-gradient(1.6px 1.6px at 12% 22%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 32% 64%, #fff 99%, transparent),
+  radial-gradient(2px 2px at 58% 18%, #fff 99%, transparent), radial-gradient(1.4px 1.4px at 74% 72%, #fff 99%, transparent),
+  radial-gradient(1.8px 1.8px at 88% 46%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 46% 40%, #fff 99%, transparent);
+  transform: none; animation: twinkle 2.6s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+[data-theme="anime"] .hero small { color: #fff2c2; }
+
+/* Bouncier controls */
+[data-theme="anime"] .btn.primary, [data-theme="anime"] .fab {
+  background: linear-gradient(135deg, #2fd8ff, #b44dff); color: #12102e; box-shadow: 0 0 22px rgb(47 216 255 / .45), 0 8px 22px rgb(180 77 255 / .35); }
+[data-theme="anime"] .fab { border-radius: 50%; animation: fab-in .6s .25s var(--ease-spring) backwards, bob 3s ease-in-out 1s infinite; }
+@keyframes bob { 50% { translate: 0 -6px; } }
+[data-theme="anime"] .tile { border-radius: 50%; }
+[data-theme="anime"] .quick button:active .tile { animation: jelly .5s var(--ease-spring); }
+@keyframes jelly { 30% { transform: scale(1.25, .8); } 60% { transform: scale(.9, 1.15); } }
+[data-theme="anime"] nav#nav .indicator { background: linear-gradient(135deg, rgb(47 216 255 / .22), rgb(180 77 255 / .28)); box-shadow: 0 0 14px rgb(47 216 255 / .3); }
+[data-theme="anime"] nav#nav { background: rgb(29 22 72 / .75); }
+[data-theme="anime"] nav#nav button.on svg { animation: hop .45s var(--ease-spring), glow 2s ease-in-out infinite; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 6px #2fd8ff); } }
+[data-theme="anime"] .stagger > * { animation-name: pop; }
+@keyframes pop { 0% { opacity: 0; transform: translateY(18px) scale(.92); } 70% { transform: translateY(-3px) scale(1.01); } }
+[data-theme="anime"] .ring:not(.warn):not(.danger) .fg { stroke: url(#animeRing); }
+
+/* Tap sparkles (added by anime.js) */
+.sparkle { position: fixed; z-index: 30; pointer-events: none; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  background: var(--c, #ff8dbd); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: burst .7s var(--ease-out) forwards; }
+@keyframes burst { to { transform: translate(var(--x), var(--y)) rotate(180deg) scale(.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { #anime-sky { display: none; } }
+@media print { #anime-sky { display: none; } }

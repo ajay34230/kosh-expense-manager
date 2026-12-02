@@ -1,0 +1,7 @@
+checks/shots/
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+keys/release.jks
