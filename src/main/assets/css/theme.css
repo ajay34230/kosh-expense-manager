@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Kosh · Design tokens
+   Every colour, radius, shadow and timing lives here. Change the look of the
+   whole app by editing this one file. Dark mode is its own selected palette,
+   not an automatic inversion.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg:        #f4f2ea;
+  --surface:   #fffdf7;
+  --surface-2: #eef0e7;
+  --line:      #e2e3d8;
+
+  /* Text */
+  --ink:  #15302b;
+  --dim:  #5f6f68;
+  --faint:#8b9a93;
+
+  /* Brand */
+  --brand:      #16594b;
+  --brand-ink:  #ffffff;
+  --brand-soft: #dcebe0;
+  --hero-a:     #0f3d35;
+  --hero-b:     #23705c;
+  --gold:       #e6c47a;
+  --gold-soft:  #f5e8c4;
+  --gold-ink:   #6b521b;
+
+  /* Status (reserved: never reused as chart series) */
+  --good:        #2f8a63;
+  --good-soft:   #dcf0e4;
+  --warn:        #b7791f;
+  --warn-soft:   #f8ebcf;
+  --danger:      #c0533d;
+  --danger-soft: #f8e1da;
+
+  /* Chart series — validated categorical order (light surface) */
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --s4: #f2a600; --s5: #ee7fac; --s6: #6a4ce2;
+  --s-other: #a3ada8;
+
+  /* Shape */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --shadow-1: 0 1px 2px rgb(20 40 35 / .06), 0 4px 14px rgb(20 40 35 / .06);
+  --shadow-2: 0 2px 6px rgb(20 40 35 / .08), 0 16px 40px rgb(20 40 35 / .14);
+
+  /* Motion */
+  --ease-out:    cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --t-fast: 160ms;
+  --t-med:  320ms;
+  --t-slow: 620ms;
+
+  --font-ui:      system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+/* Dark palette. app.js resolves the user's choice (Auto / Light / Dark) and
+   stamps data-theme="dark" on <html>; Auto follows the phone setting live. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:        #0b1714;
+  --surface:   #13231f;
+  --surface-2: #1a2e29;
+  --line:      #24392f;
+  --ink:   #e9efe9;
+  --dim:   #a2b5ac;
+  --faint: #6f8479;
+  --brand:      #3fa587;
+  --brand-ink:  #06140f;
+  --brand-soft: #1d3a31;
+  --hero-a:     #0c2f29;
+  --hero-b:     #1d5f4e;
+  --gold-soft:  #3a3220;
+  --gold-ink:   #f0d595;
+  --good:        #4fbf8c;
+  --good-soft:   #183a2c;
+  --warn:        #e2a64a;
+  --warn-soft:   #3b2f17;
+  --danger:      #ef8a72;
+  --danger-soft: #3d1f19;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --s4: #d28e05; --s5: #e24d8b; --s6: #9887ef;
+  --s-other: #6f7d77;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .3), 0 4px 14px rgb(0 0 0 / .25);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
+}

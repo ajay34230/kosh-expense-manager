@@ -1,1 +1,53 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kosh · Family ledger</title><link rel="stylesheet" href="style.css"><body><header><b class="brand"><i>K</i> kosh</b><button id="add" onclick="entry()">＋ Add entry</button></header><main id="view"></main><nav id="nav"></nav><dialog id="sheet"><form id="form"></form></dialog><aside id="toast" role="status"></aside><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Kosh · Family ledger</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+  <!-- Launch animation: the K mark draws itself, then lifts away (motion.js → hideSplash) -->
+  <div id="splash" aria-hidden="true">
+    <div>
+      <svg viewBox="0 0 48 48" fill="none" stroke="#e6c47a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path class="k-stroke" d="M15 10v28"/>
+        <path class="k-stroke" d="M34 10 21 24l14 14"/>
+      </svg>
+      <p>kosh</p>
+    </div>
+  </div>
+
+  <header class="appbar">
+    <b class="brand">
+      <span class="mark"><svg viewBox="0 0 48 48" fill="none" stroke="#e6c47a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10v28M34 10 21 24l14 14"/></svg></span>
+      kosh
+    </b>
+    <span class="greet"><small>Family ledger</small><b id="today"></b></span>
+  </header>
+
+  <main id="view"></main>
+
+  <button class="fab" type="button" data-action="quick-add" data-kind="Expense" aria-label="Add entry">
+    <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <nav id="nav" aria-label="Main"></nav>
+
+  <dialog id="sheet"><form id="form"></form></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Order matters: each file only uses things defined above it. -->
+  <script src="js/core.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/forms.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/app.js"></script>
+  <script>$('#today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });</script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+'use strict';
+/* ==========================================================================
+   Kosh · forms.js — every bottom-sheet form:
+     entryForm()   add or edit a money entry
+     ruleForm()    add or edit a repeating reminder
+     manageRule()  see upcoming dates, skip / mark paid / remove
+     budgetForm()  monthly limits per category
+     confirmSheet()  yes/no question
+   ========================================================================== */
+
+/* ---- Small HTML builders ------------------------------------------------- */
+const field = (name, label, type = 'text', value = '', extra = '') =>
+  `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+const options = (values, selected) =>
+  values.map(v => { const [val, text] = Array.isArray(v) ? v : [v, v];
+    return `<option value="${esc(val)}" ${val === selected ? 'selected' : ''}>${esc(text)}</option>`; }).join('');
+const select = (name, label, values, selected, extra = '') =>
+  `<label>${label}<select name="${name}" ${extra}>${options(values, selected)}</select></label>`;
+const segmented = (name, label, values, selected) =>
+  `<div class="field" role="radiogroup" aria-label="${esc(label)}">${label}<div class="segmented">${values.map(v => { const [val, text] = Array.isArray(v) ? v : [v, v];
+    return `<label><input type="radio" name="${name}" value="${esc(val)}" ${val === selected ? 'checked' : ''}><span>${esc(text)}</span></label>`; }).join('')}</div></div>`;
+const hidden = (name, value) => value ? `<input type="hidden" name="${name}" value="${esc(value)}">` : '';
+
+/** Put HTML into a slot inside the form, animating it in when it appears. */
+function slot(id, html) {
+  const el = $('#' + id);
+  if (!el) return;
+  const was = el.innerHTML.trim() !== '';
+  el.innerHTML = html;
+  if (html && !was) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
+}
+
+/**
+ * Open the bottom sheet with a form. onSave(values, form) runs on submit;
+ * return false from it to keep the sheet open (e.g. validation failed).
+ */
+function sheet(title, body, onSave, saveLabel = 'Save', footer = '') {
+  const f = $('#form');
+  f.oninput = f.onchange = null;
+  f.innerHTML = `<div class="grabber"></div>
+    <div class="sheet-head"><h2>${esc(title)}</h2>
+      <button type="button" class="icon-btn" aria-label="Close" data-action="close-sheet">${icon('close')}</button></div>
+    ${body}
+    ${onSave ? `<button class="btn primary block" style="margin-top:16px">${esc(saveLabel)}</button>` : ''}
+    ${footer}`;
+  f.onsubmit = e => { e.preventDefault(); onSave?.(Object.fromEntries(new FormData(f)), f); };
+  openSheet();
+  f.scrollTop = 0;
+  return f;
+}
+
+/** Save a change, close the sheet, refresh the screen and say so. */
+function finish(change, message) {
+  if (!commit(change)) return false;
+  closeSheet();
+  render();
+  toast(message);
+  return true;
+}
+
+function fail(message, el) { toast(message, 'error'); shake(el); return false; }
+
+function confirmSheet(title, text, label, onYes) {
+  sheet(title, `<p>${esc(text)}</p>`, onYes, label);
+  $('#form .btn.primary').classList.replace('primary', 'danger');
+}
+
+/* ==========================================================================
+   Entry form (add + edit)
+   ========================================================================== */
+
+const WHO = ['Home', 'Myself', 'Wife', 'Other'];
+
+/**
+ * @param old     existing entry to edit (or undefined to add)
+ * @param preset  default values for a new entry (used by "Mark paid")
+ */
+function entryForm(old, preset = {}) {
+  const e = old ? { ...old } : { kind: 'Expense', date: today(), ...preset };
+  if (e.who && !WHO.includes(e.who)) { e.person = e.who; e.who = 'Other'; }
+  const linkedRepayments = old && isLoan(old) ? db.entries.filter(x => x.source === old.id) : [];
+
+  const kindPicker = `<div class="kind-grid">${KINDS.map(k => `<label><input type="radio" name="kind" value="${esc(k)}"
+      ${k === e.kind ? 'checked' : ''} ${linkedRepayments.length && k !== old.kind ? 'disabled' : ''}>
+      <span><i class="tile ${KIND_META[k].tone}" style="width:34px;height:34px">${icon(KIND_META[k].icon)}</i>${esc(KIND_META[k].label)}</span></label>`).join('')}</div>`;
+
+  const f = sheet(old ? 'Edit entry' : 'New entry',
+    kindPicker
+    + field('amount', 'Amount (₹)', 'number', e.p ? e.p / 100 : '', 'class="amount num" min="0.01" max="999999999" step="0.01" inputmode="decimal" required placeholder="0"')
+    + field('date', 'Date', 'date', e.date, `required max="${today()}"`)
+    + '<div id="details"></div>'
+    + field('note', 'Notes (optional)', 'text', e.note || '', 'placeholder="Purpose, bill number…"')
+    + hidden('rule', e.rule) + hidden('ruleDue', e.ruleDue),
+    values => saveEntry(values, old, f),
+    old ? 'Save changes' : 'Save entry',
+    old ? `<button type="button" class="btn danger block" style="margin-top:8px" data-action="delete-entry" data-id="${old.id}">${icon('trash')} Delete entry</button>` : '');
+
+  /* Build the fields that depend on the chosen entry type. */
+  function details() {
+    const k = f.elements.kind.value, cur = e;
+    let s = '';
+    if (isSpend({ kind: k })) {
+      s += field('item', 'What did you buy?', 'text', cur.item || '', 'required placeholder="Dinner, shoes, groceries…"')
+        + field('shop', 'Store, restaurant or seller', 'text', cur.shop || '', 'placeholder="Local market, restaurant name…"')
+        + segmented('channel', 'How did you buy it?', ['In store', 'Online order'], cur.channel || 'In store')
+        + '<div id="platform"></div>'
+        + '<div class="grid">' + select('who', 'Bought for', WHO, cur.who || 'Home') + select('category', 'Category', CATEGORIES, cur.category || 'Shopping') + '</div>'
+        + '<div id="custom"></div><div id="meal"></div>';
+    }
+    if (k === 'Income') s += field('item', 'Source', 'text', cur.item || '', 'placeholder="Salary, freelance, gift…"');
+    if (k === 'Card purchase' || k === 'Card bill payment') {
+      s += field('loan', 'Card nickname', 'text', cur.loan || '', 'required list="cards" placeholder="e.g. HDFC daily card"')
+        + `<datalist id="cards">${cardNames().map(v => `<option>${esc(v)}</option>`).join('')}</datalist>`;
+      if (k === 'Card bill payment') s += '<div id="cardInfo" class="note"></div>';
+    }
+    if (isLoan({ kind: k })) {
+      s += field('loan', k === 'Lend' ? 'Lent to' : 'Borrowed from', 'text', cur.loan || '', 'required placeholder="Person’s name"')
+        + field('due', 'Expected return date (optional)', 'date', cur.due || '');
+      if (linkedRepayments.length) s += `<p class="note">${linkedRepayments.length} repayment(s) are linked to this loan.</p>`;
+    }
+    if (k === 'SIP contribution') s += field('loan', 'SIP / fund name', 'text', cur.loan || '', 'required placeholder="e.g. Nifty 50 index fund"');
+    if (isRepay({ kind: k })) {
+      const want = k === 'Repayment received' ? 'Lend' : 'Borrow';
+      const loans = db.entries.filter(x => x.kind === want && (remaining(x, old?.id) > 0 || x.id === cur.source));
+      s += loans.length
+        ? `<label>Which loan?<select name="source" required>${loans.map(x => `<option value="${x.id}" ${x.id === cur.source ? 'selected' : ''}>
+            ${esc(x.loan)} · ${fmtShort(x.date)} · ${money(remaining(x, old?.id))} left</option>`).join('')}</select></label>`
+        : `<p class="note">No open ${want === 'Lend' ? 'money you lent' : 'borrowing'} yet. Record the ${want.toLowerCase()} first.</p>`;
+    }
+    slot('details', s);
+    wire();
+  }
+
+  /* Show/hide follow-up questions as answers change. */
+  function wire() {
+    const el = f.elements;
+    const platform = () => slot('platform', el.channel?.value === 'Online order'
+      ? field('platform', 'Order platform or website', 'text', e.platform || '', 'placeholder="Amazon, Swiggy, store website…"') : '');
+    const person = () => slot('custom', el.who?.value === 'Other' ? field('person', 'Person’s name', 'text', e.person || '', 'required') : '');
+    const meal = () => slot('meal', el.category?.value === 'Food'
+      ? '<div class="grid">' + select('food', 'Food occasion', ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'], e.food)
+        + select('fast', 'Food type', ['Regular food', 'Fast food', 'Snacks', 'Drinks'], e.fast) + '</div>' : '');
+    const card = () => { const info = $('#cardInfo'); if (info) info.textContent = el.loan.value
+      ? 'Unpaid on this card: ' + money(cardBalance(el.loan.value.trim(), el.date.value || today(), old?.id)) : 'Pick the card you are paying.'; };
+    if (el.channel) [...f.querySelectorAll('[name=channel]')].forEach(r => r.onchange = platform);
+    if (el.who) el.who.onchange = person;
+    if (el.category) el.category.onchange = meal;
+    if ($('#cardInfo')) { el.loan.oninput = card; card(); }
+    if (el.channel) { platform(); person(); meal(); }
+  }
+
+  [...f.querySelectorAll('[name=kind]')].forEach(r => r.onchange = details);
+  details();
+  if (!old) setTimeout(() => f.elements.amount?.focus({ preventScroll: true }), 380);
+}
+
+/** Validate and store an entry from the form. */
+function saveEntry(d, old, f) {
+  const e = { ...d, id: old?.id || uid(), t: old?.t || Date.now(), p: Math.round(Number(d.amount) * 100) };
+  delete e.amount;
+  if (e.who === 'Other') e.who = (e.person || '').trim();
+  delete e.person;
+  for (const k of Object.keys(e)) if (typeof e[k] === 'string') { e[k] = e[k].trim(); if (!e[k]) delete e[k]; }
+  if (!isSpend(e)) for (const k of ['shop', 'channel', 'platform', 'who', 'category', 'food', 'fast']) delete e[k];
+  if (e.channel !== 'Online order') delete e.platform;
+  if (e.category !== 'Food') { delete e.food; delete e.fast; }
+
+  if (!(e.p > 0)) return fail('Enter an amount above zero.', f.elements.amount);
+  if (e.date > today()) return fail('The date can’t be in the future.', f.elements.date);
+
+  if (isRepay(e)) {
+    const loan = db.entries.find(x => x.id === e.source);
+    if (!loan) return fail('Choose the loan this repayment belongs to.');
+    if (e.date < loan.date) return fail('Repayment date is before the loan date.', f.elements.date);
+    if (e.p > remaining(loan, old?.id)) return fail('That is more than the ' + money(remaining(loan, old?.id)) + ' still owed.', f.elements.amount);
+    e.loan = loan.loan;
+  } else delete e.source;
+
+  if (e.kind === 'Card bill payment' && e.p > cardBalance(e.loan, e.date, old?.id))
+    return fail('Payment is more than the recorded card balance.', f.elements.amount);
+
+  if (old && isLoan(old)) {
+    const repaid = sum(db.entries.filter(x => x.source === old.id), x => x.p);
+    if (e.p < repaid) return fail('Repayments of ' + money(repaid) + ' are already recorded for this loan.', f.elements.amount);
+  }
+
+  return finish(b => {
+    if (old) b.entries = b.entries.map(x => x.id === old.id ? e : x); else b.entries.push(e);
+    if (isLoan(e)) b.entries.forEach(x => { if (x.source === e.id) x.loan = e.loan; });
+    if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); }
+  }, old ? 'Changes saved' : 'Entry saved');
+}
+
+function deleteEntry(id) {
+  const e = db.entries.find(x => x.id === id);
+  if (!e) return;
+  if (isLoan(e) && db.entries.some(x => x.source === id)) return fail('Delete the repayments linked to this loan first.');
+  confirmSheet('Delete this entry?', `${e.item || e.kind} · ${money(e.p)} on ${fmtDate(e.date)}. This can’t be undone.`, 'Delete', () => {
+    if (!commit(b => {
+      b.entries = b.entries.filter(x => x.id !== id);
+      const r = e.rule && b.rules.find(x => x.id === e.rule);
+      if (r) r.paid = r.paid.filter(d => d !== e.ruleDue);
+    })) return;
+    closeSheet();
+    const row = $(`.row[data-id="${id}"]`);
+    if (row && !reducedMotion()) { row.classList.add('leaving'); setTimeout(render, 380); } else render();
+    toast('Entry deleted');
+  });
+}
+
+/* ==========================================================================
+   Reminder forms
+   ========================================================================== */
+
+function ruleForm(old) {
+  const r = old || { date: today(), title: '', time: '09:00', lead: 2, count: 0, end: '', every: 'month', kind: 'Expense' };
+  const mode = r.count ? 'After instalments' : r.end ? 'On date' : 'Until removed';
+
+  const f = sheet(old ? 'Edit reminder' : 'New reminder',
+    field('title', 'Bill, EMI or SIP name', 'text', r.title, 'required placeholder="Electricity bill, car EMI, SIP…"')
+    + segmented('every', 'Repeats', Object.entries(REPEAT), r.every)
+    + field('date', 'First due date', 'date', r.date, 'required')
+    + select('mode', 'Schedule ends', ['Until removed', 'After instalments', 'On date'], mode)
+    + '<div id="ending"></div>'
+    + '<div class="grid">' + field('lead', 'Remind days before', 'number', r.lead, 'required min="0" max="365"')
+    + field('time', 'Alert time', 'time', r.time, 'required') + '</div>'
+    + '<div class="grid">' + field('amt', 'Usual amount (optional)', 'number', r.p ? r.p / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="₹"')
+    + select('rkind', 'Record payment as', [['Expense', 'Expense'], ['SIP contribution', 'SIP'], ['Card bill payment', 'Card bill']], r.kind || 'Expense') + '</div>'
+    + '<div id="preview" class="note"></div>',
+    () => {
+      const rule = read();
+      if (!rule.title) return fail('Give the reminder a name.', f.elements.title);
+      if (rule.end && rule.end < rule.date) return fail('End date is before the first due date.', f.elements.end);
+      if (Device) Device.permission();
+      finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); }, old ? 'Reminder updated' : 'Reminder scheduled');
+    }, old ? 'Save reminder' : 'Schedule reminder');
+
+  function read() {
+    const d = Object.fromEntries(new FormData(f));
+    const rule = { id: old?.id || uid(), title: (d.title || '').trim(), date: d.date, every: d.every || 'month',
+      end: d.mode === 'On date' ? d.end || '' : '', count: d.mode === 'After instalments' ? Number(d.count) || 0 : 0,
+      lead: Number(d.lead), time: d.time, skip: old?.skip || [], paid: old?.paid || [], kind: d.rkind };
+    const p = Math.round(Number(d.amt) * 100);
+    if (p > 0) rule.p = p;
+    if (d.rkind !== 'Expense') rule.loan = rule.title;
+    return rule;
+  }
+
+  function preview() {
+    const v = read();
+    if (!v.date || !v.time || !(v.lead >= 0)) return;
+    const ds = upcoming(v, v.date, 3);
+    const last = lastDue(v);
+    $('#preview').innerHTML = `<b>${REPEAT[v.every]}</b> · ${v.count ? v.count + ' payments, last on ' + fmtDate(last) : last ? 'until ' + fmtDate(last) : 'until you remove it'}<br>`
+      + (ds.map(d => `${fmtShort(d)} → alert ${fmtShort(alertDay(d, v.lead))} at ${esc(v.time)}`).join('<br>') || 'No dates in this range');
+  }
+
+  function ending() {
+    const m = f.elements.mode.value;
+    slot('ending', m === 'On date' ? field('end', 'Final due date (inclusive)', 'date', r.end, 'required')
+      : m === 'After instalments' ? field('count', 'Number of payments', 'number', r.count || 6, 'required min="1" max="1200"') : '');
+    preview();
+  }
+  f.elements.mode.onchange = ending;
+  f.oninput = preview;
+  f.onchange = preview;
+  ending();
+}
+
+/** Upcoming dates for a reminder with Skip / Restore / Mark paid on each. */
+function manageRule(id) {
+  const r = db.rules.find(x => x.id === id);
+  if (!r) return;
+  const rows = [];
+  for (let i = startIndex(r, addDays(today(), -10)); rows.length < 6 && !isDone(r, i); i++) {
+    const d = dueAt(r, i);
+    if (r.end && d > r.end) break;
+    if (d < addDays(today(), -10)) continue;
+    const state = r.paid.includes(d) ? 'paid' : r.skip.includes(d) ? 'skipped' : d < today() ? 'late' : 'open';
+    rows.push(`<div class="row" style="cursor:default">
+        <span class="tile ${state === 'paid' ? 'in' : state === 'late' ? 'out' : ''}">${icon(state === 'paid' ? 'check' : 'calendar')}</span>
+        <span class="grow"><span class="title">${fmtDate(d)}</span>
+          <span class="meta">${state === 'paid' ? 'Paid' : state === 'skipped' ? 'Skipped' : state === 'late' ? 'Due date passed' : 'Alert ' + fmtShort(alertDay(d, r.lead)) + ' · ' + esc(r.time)}</span></span>
+        ${state === 'paid' ? '<span class="pill good">Paid</span>'
+          : state === 'skipped' ? `<button type="button" class="btn sm" data-action="unskip" data-id="${r.id}" data-date="${d}">Restore</button>`
+          : `<button type="button" class="btn sm" data-action="skip" data-id="${r.id}" data-date="${d}">Skip</button>
+             ${d <= addDays(today(), 31) ? `<button type="button" class="btn sm primary" data-action="mark-paid" data-id="${r.id}" data-date="${d}">Paid</button>` : ''}`}
+      </div>`);
+  }
+  sheet(r.title,
+    `<p>${REPEAT[r.every]}${r.p ? ' · ' + money(r.p) : ''} · reminds ${r.lead} day${r.lead === 1 ? '' : 's'} before at ${esc(r.time)}</p>
+     <div class="list stagger" style="margin-top:12px">${rows.join('') || '<div class="row">Schedule complete</div>'}</div>
+     <p class="muted" style="margin-top:10px">Skipping a date keeps the final instalment date the same.</p>
+     <div class="actions"><button type="button" class="btn" data-action="edit-rule" data-id="${r.id}">${icon('edit')} Edit</button>
+       <button type="button" class="btn danger" data-action="remove-rule" data-id="${r.id}">${icon('trash')} Remove</button></div>`,
+    null);
+  stagger($('#form'));
+}
+
+function setRuleDate(id, date, list, add) {
+  const r = db.rules.find(x => x.id === id);
+  if (!r || (add && !isOccurrence(r, date))) return fail('Choose an active due date.');
+  if (commit(b => { const x = b.rules.find(y => y.id === id); x[list] = add ? [...new Set([...x[list], date])] : x[list].filter(d => d !== date); })) {
+    render(); manageRule(id); toast(add ? 'Payment skipped' : 'Date restored');
+  }
+}
+
+/** Record the payment for one reminder date (opens a pre-filled entry). */
+function markPaid(id, date) {
+  const r = db.rules.find(x => x.id === id);
+  if (!r) return;
+  const kind = r.kind || 'Expense';
+  const preset = { kind, p: r.p, rule: r.id, ruleDue: date, date: date <= today() ? date : today(), note: 'Reminder · due ' + fmtShort(date) };
+  if (kind === 'Expense') Object.assign(preset, { item: r.title, category: 'Bills', who: 'Home' });
+  else preset.loan = r.loan || r.title;
+  entryForm(undefined, preset);
+}
+
+/* ==========================================================================
+   Budgets
+   ========================================================================== */
+function budgetForm() {
+  sheet('Monthly budgets',
+    '<p>Set a monthly limit for the categories you want to watch. Leave blank for no limit.</p>'
+    + '<div class="grid">' + CATEGORIES.map(c => field('b_' + c, c, 'number', db.budgets[c] ? db.budgets[c] / 100 : '', 'min="0" step="1" inputmode="numeric" placeholder="No limit"')).join('') + '</div>',
+    d => finish(b => {
+      b.budgets = {};
+      for (const c of CATEGORIES) { const p = Math.round(Number(d['b_' + c]) * 100); if (p > 0) b.budgets[c] = p; }
+    }, 'Budgets saved'), 'Save budgets');
+}
+
+/* ==========================================================================
+   Backup & restore
+   ========================================================================== */
+function restoreData(text) {
+  let b;
+  try { b = validateBook(JSON.parse(text)); } catch { return toast('This backup file is not valid.', 'error'); }
+  confirmSheet('Restore this backup?', `This replaces everything in Kosh with ${b.entries.length} entries and ${b.rules.length} reminders.`,
+    'Replace and restore', () => finish(n => { Object.keys(n).forEach(k => delete n[k]); Object.assign(n, b); }, 'Backup restored'));
+}

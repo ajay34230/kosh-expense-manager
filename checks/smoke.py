@@ -1,46 +1,183 @@
-import os
+"""Kosh browser smoke test.
+
+Drives the real UI in headless Chrome at phone size and checks the money maths,
+editing, reminders, budgets, backups and layout.
+
+    python3 checks/smoke.py            # logic test
+    python3 checks/smoke.py --shots    # also saves screenshots to checks/shots/
+"""
+import json, os, sys, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ.get('CHROME_BIN','/usr/bin/chromium'),args=['--no-sandbox'])
-    page=browser.new_page(viewport={'width':390,'height':840})
-    errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto((Path(__file__).resolve().parents[1]/'src/main/assets/index.html').as_uri())
-    def add(kind,amount,**fields):
-        page.click('#add')
-        page.select_option('[name=kind]',kind)
-        page.fill('[name=amount]',str(amount))
-        for k,v in fields.items():
-            el=page.locator('[name='+k+']')
-            if el.evaluate('e=>e.tagName')=='SELECT':el.select_option(v)
-            else:el.fill(v)
-        page.click('.primary')
-        assert not page.locator('#sheet').is_visible()
-    add('Opening cash',20000)
-    add('Card purchase',2000,item='Family dinner',shop='Jaipur Kitchen',channel='Online order',platform='Swiggy',who='Wife',category='Food',food='Ordered delivery',fast='Fast food',loan='Daily card')
-    add('Card bill payment',2000,loan='Daily card')
-    add('Lend',5000,loan='Ravi')
-    add('Repayment received',2000)
-    add('SIP contribution',3000,loan='Education')
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEX = (ROOT / 'src/main/assets/index.html').as_uri()
+CHROME = os.environ.get('CHROME_BIN') or shutil.which('chromium') or shutil.which('google-chrome') or '/usr/bin/chromium'
+
+
+def run(pw, shots=False):
+    browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                              reduced_motion='no-preference' if shots else 'reduce')
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(INDEX)
+    page.wait_for_selector('#splash', state='detached', timeout=4000)
+
+    def settle():
+        page.wait_for_function("document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)")
+
+    def sheet_closed():
+        try: page.wait_for_selector("#sheet", state="hidden", timeout=3000)
+        except Exception: print("TOAST:", page.locator("#toast").inner_text()); raise
+
+    def fill(fields):
+        for k, v in fields.items():
+            el = page.locator(f'#form [name="{k}"]').first
+            kind = el.evaluate('e => e.tagName + ":" + e.type')
+            if kind.startswith('SELECT'):
+                el.select_option(v)
+            elif kind.endswith('radio'):  # tap the visible label, like a person would
+                page.click(f'#form label:has([name="{k}"][value="{v}"]) span')
+            else:
+                el.fill(v)
+
+    def add(kind, amount, **fields):
+        page.click('.fab'); settle()
+        page.click(f'#form label:has([name=kind][value="{kind}"]) span')
+        page.fill('#form [name=amount]', str(amount))
+        # channel/who/category first so the follow-up fields appear before we fill them
+        order = sorted(fields.items(), key=lambda kv: kv[0] not in ('channel', 'who', 'category'))
+        fill(dict(order))
+        page.click('#form .btn.primary')
+        sheet_closed()
+
+    def tab(name):
+        page.click(f'#nav button[data-value="{name}"]')
+
+    # --- money entries & cash reconciliation ------------------------------
+    add('Opening cash', 20000)
+    add('Card purchase', 2000, item='Family dinner', shop='Jaipur Kitchen', channel='Online order', platform='Swiggy',
+        who='Wife', category='Food', food='Ordered delivery', fast='Fast food', loan='Daily card')
+    add('Card bill payment', 2000, loan='Daily card')
+    add('Lend', 5000, loan='Ravi')
+    add('Repayment received', 2000)
+    add('SIP contribution', 3000, loan='Education')
     page.reload()
-    assert page.locator('.hero strong').inner_text()=='₹12,000'
-    page.get_by_role('button',name='Analysis',exact=True).click()
-    for word in ('Jaipur Kitchen','Swiggy','Wife','Fast food','Ordered delivery'):
-        assert word in page.locator('main').inner_text()
-    page.get_by_role('button',name='Planner',exact=True).last.click()
-    page.get_by_text('＋ New reminder').click()
-    page.fill('[name=title]','EMI');page.fill('[name=date]','2027-01-10')
-    page.select_option('[name=mode]','After instalments')
-    page.click('.primary')
-    r=page.evaluate('db.rules[0]')
-    assert r['lead']==2 and r['count']==6
-    assert page.evaluate("dates(db.rules[0],'2027-01-01',10).map(d=>alertDay(d,2))")==[f'2027-{i:02}-08' for i in range(1,7)]
-    page.get_by_text('Manage dates').click();page.fill('[name=skip]','2027-03-10');page.click('.primary')
-    assert len(page.evaluate("dates(db.rules[0],'2027-01-01',10)"))==5
-    page.reload()
-    assert page.evaluate("dates(db.rules[0],'2027-02-01',10).at(-1)")=='2027-06-10'
-    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    assert not errors,errors
+    page.wait_for_selector('#splash', state='detached')
+    assert page.evaluate('cashBalance()') == 1200000, page.evaluate('cashBalance()')
+    assert page.locator('.hero strong').get_attribute('data-count') == '1200000'
+
+    # --- analysis shows every attribution ---------------------------------
+    tab('Analysis')
+    text = page.locator('main').inner_text()
+    for word in ('Jaipur Kitchen', 'Swiggy', 'Wife', 'Fast food', 'Ordered delivery', 'Food'):
+        assert word in text, word
+
+    # --- over-payment is refused ------------------------------------------
+    tab('Ledger')  # the + button only shows on Home and Ledger
+    page.click('.fab'); settle()
+    page.click('#form label:has([name=kind][value="Repayment received"]) span')
+    page.fill('#form [name=amount]', '999999')
+    page.click('#form .btn.primary')
+    assert page.locator('#sheet').is_visible() and 'still owed' in page.locator('#toast').inner_text()
+    page.click('[data-action=close-sheet]'); sheet_closed()
+
+    # --- edit and delete ---------------------------------------------------
+    tab('Ledger')
+    page.locator('.row', has_text='Family dinner').click()
+    page.fill('#form [name=amount]', '2500')
+    page.click('#form .btn.primary'); sheet_closed()
+    # card bill 2000 now leaves 500 unpaid on the card
+    assert page.evaluate("cardBalance('Daily card')") == 50000
+    page.locator('.row', has_text='Education').click()
+    page.click('[data-action=delete-entry]')
+    page.click('#form .btn.danger'); sheet_closed()
+    assert not page.evaluate("db.entries.some(e => e.kind === 'SIP contribution')")
+    # a loan with repayments can't be deleted
+    page.evaluate("deleteEntry(db.entries.find(e => e.kind === 'Lend').id)")
+    assert 'repayments' in page.locator('#toast').inner_text()
+
+    # --- monthly reminder: 6 instalments, alerts 2 days before ------------
+    tab('Planner')
+    page.click('[data-action=new-rule]')
+    fill({'title': 'EMI', 'date': '2027-01-10'})
+    page.select_option('#form [name=mode]', 'After instalments')
+    page.click('#form .btn.primary'); sheet_closed()
+    r = page.evaluate('db.rules[0]')
+    assert r['lead'] == 2 and r['count'] == 6 and r['every'] == 'month'
+    assert page.evaluate("upcoming(db.rules[0],'2027-01-01',10).map(d=>alertDay(d,2))") == [f'2027-{i:02}-08' for i in range(1, 7)]
+    page.evaluate("setRuleDate(db.rules[0].id, '2027-03-10', 'skip', true)")
+    assert len(page.evaluate("upcoming(db.rules[0],'2027-01-01',10)")) == 5
+    page.reload(); page.wait_for_selector('#splash', state='detached')
+    assert page.evaluate("upcoming(db.rules[0],'2027-02-01',10).at(-1)") == '2027-06-10'
+    # month-end clamping and weekly / yearly repeats
+    assert page.evaluate("[0,1,2].map(i=>dueAt({date:'2027-01-31',every:'month'},i))") == ['2027-01-31', '2027-02-28', '2027-03-31']
+    assert page.evaluate("[0,1,2].map(i=>dueAt({date:'2027-01-01',every:'week'},i))") == ['2027-01-01', '2027-01-08', '2027-01-15']
+    assert page.evaluate("dueAt({date:'2028-02-29',every:'year'},1)") == '2029-02-28'
+
+    # --- mark a reminder paid -> entry recorded and date marked paid ------
+    tab('Planner')
+    page.click('[data-action=new-rule]')
+    fill({'title': 'Electricity', 'date': page.evaluate('today()'), 'amt': '1500'})
+    page.click('#form .btn.primary'); sheet_closed()
+    page.locator('.card', has_text='Electricity').locator('[data-action=mark-paid]').click()
+    assert page.input_value('#form [name=amount]') == '1500'
+    page.click('#form .btn.primary'); sheet_closed()
+    rule = page.evaluate("db.rules.find(r => r.title === 'Electricity')")
+    assert rule['paid'] == [page.evaluate('today()')]
+    assert page.evaluate("db.entries.some(e => e.rule && e.item === 'Electricity')")
+
+    # --- budgets -----------------------------------------------------------
+    tab('More')
+    page.click('[data-action=budgets]')
+    fill({'b_Food': '2000', 'b_Bills': '1000'})
+    page.click('#form .btn.primary'); sheet_closed()
+    assert page.evaluate('db.budgets') == {'Food': 200000, 'Bills': 100000}
+
+    # --- theme --------------------------------------------------------------
+    page.click('label:has([name=theme][value=dark]) span')
+    assert page.evaluate('document.documentElement.dataset.theme') == 'dark'
+    if shots:
+        snap(page, tab)
+    page.click('label:has([name=theme][value=light]) span')
+
+    # --- restore a version-1 backup (from Kosh 0.1) ------------------------
+    v1 = {'v': 1, 'entries': [{'id': '1-2-3', 'kind': 'Income', 'p': 500000, 'date': '2026-01-05'}],
+          'rules': [{'id': '4-5-6', 'title': 'Rent', 'date': '2026-01-01', 'end': '', 'count': 0, 'lead': 2, 'time': '09:00', 'skip': []}]}
+    page.evaluate('s => restoreData(s)', json.dumps(v1))
+    page.click('#form .btn.danger'); sheet_closed()
+    b = page.evaluate('db')
+    assert b['v'] == 2 and b['rules'][0]['every'] == 'month' and b['rules'][0]['paid'] == [] and len(b['entries']) == 1
+    page.evaluate("restoreData('{\"v\":9}')")
+    assert 'not valid' in page.locator('#toast').inner_text()
+
+    for t in ('Home', 'Ledger', 'Analysis', 'Planner', 'More'):
+        tab(t)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), t
+    assert not errors, errors
     browser.close()
-    print('PASS: cash reconciliation, order attribution, reload, reminder boundaries, skip persistence, mobile width and page errors')
+
+
+def snap(page, tab):
+    out = ROOT / 'checks/shots'
+    out.mkdir(exist_ok=True)
+    for theme in ('light', 'dark'):
+        page.evaluate(f"commit(b => b.settings.theme = '{theme}'); applyTheme(false)")
+        for t in ('Home', 'Ledger', 'Analysis', 'Planner', 'More'):
+            tab(t)
+            page.wait_for_timeout(1300)
+            page.screenshot(path=str(out / f'{theme}-{t.lower()}.png'), full_page=True)
+        tab('Home'); page.wait_for_timeout(500)
+        page.click('.fab'); page.wait_for_timeout(700)
+        page.screenshot(path=str(out / f'{theme}-sheet.png'))
+        page.click('[data-action=close-sheet]'); page.wait_for_timeout(400)
+    tab('More')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        run(pw, shots='--shots' in sys.argv)
+    print('PASS: cash reconciliation, attribution, validation, edit/delete, reminders (monthly/weekly/yearly, skip, '
+          'mark paid), budgets, theme, v1 backup upgrade, mobile width, no page errors')

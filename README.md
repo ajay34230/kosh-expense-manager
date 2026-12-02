@@ -1,8 +1,62 @@
-# Kosh · Android preview
-Open the folder as an Android Studio project with SDK 35 and JDK 17. Build a debug APK with Gradle 8.9 (gradle assembleDebug). Use your own release signing key for distribution. The supplied preview APK is signed for sideload evaluation.
+# Kosh · Family ledger for Android
 
-Native Android hosts a bundled WebView interface; all records are stored in app-private preferences. Android's document picker handles backups and CSV, and its print service handles PDF. Planner alarms are inexact local Android alarms. Android may delay them under power restrictions. The privacy-preserving notification opens the app. The schedule uses local dates and clamps monthly dates to month end. Each rule currently supports monthly recurrence and one lead-time alert per occurrence.
+Kosh is an offline expense manager for a family. You can record what you spend and earn, track money you lend or borrow, keep card balances and SIPs, plan bills and EMIs with reminders, set monthly budgets, and export reports. Everything stays on the phone.
 
-## Handoff
-Implemented preview: single cash balance, money entries, family purchase attribution, online seller and platform, food occasion and type, linked loan repayments, manual card payments and SIP contributions, monthly reminders, period summaries, CSV/PDF and JSON backups. No seeded personal records. Browser check in checks/smoke.py exercises real form controls.
-Pending: multi-account ledger, comprehensive statement reconciliation, automatic SIP/payment linkage, transaction editing, receipts, budget management, bilingual screens, encryption, additional recurrence patterns, completed-device QA and production migrations. Do not treat this preview as the sole copy of financial records.
+## What it does
+
+| Area | Features |
+|---|---|
+| **Home** | Animated cash balance, money spent and invested this month, quick-add buttons, budget progress, upcoming payments, recent activity |
+| **Ledger** | Every entry grouped by day, filters (Spending · Income · Loans · Cards · SIP), search, period stepper. Tap an entry to **edit or delete** it |
+| **Analysis** | Spending for any day, week, month, quarter, half year, year, financial year or all time, compared with the previous period. Category split chart, budget rings, rankings by person, shop, platform, food occasion, food type and channel. Save as PDF or CSV |
+| **Planner** | **Weekly, monthly or yearly** reminders that run until removed, for a number of payments, or until a date. You can skip or restore single dates, use **Mark paid** to record the payment, and see progress through instalments |
+| **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light or Dark theme**, and backup and restore |
+
+Entry types: Expense, Card purchase, Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
+
+### Motion
+Kosh opens with a splash where the logo draws itself. Screens slide in the direction you move between tabs. Lists and cards appear one after another, and money amounts count up. The hero card has a slow moving gradient and a shine. Charts and budget rings fill in, and a ring shakes when you go over budget. Forms open in a bottom sheet with a spring and close with a glide. Buttons show a ripple when tapped, the bottom navigation has a sliding highlight, and the + button pops in. Fields shake when an entry is wrong. Toasts show a tick that draws itself, and the reminder banner has a ringing bell. If you turn on **Remove animations** in Android accessibility settings, Kosh switches these off.
+
+## Project layout
+
+```
+src/main/
+├── AndroidManifest.xml
+├── java/in/kosh/book/
+│   ├── Home.java        WebView host + "Device" bridge (storage, files, print, theme)
+│   └── Bell.java        Reminder alarms & notifications (mirrors schedule.js)
+├── res/drawable/mark.xml  App icon
+└── assets/
+    ├── index.html       Shell: splash, header, nav, sheet, toast; loads the files below
+    ├── css/
+    │   ├── theme.css    ALL colours, radii, shadows, timings (light + dark)
+    │   ├── layout.css   Components, numbered by section
+    │   └── motion.css   Every animation, plus the reduced-motion switch
+    └── js/              Loaded in this order:
+        ├── core.js      Helpers: formatting, dates, icons
+        ├── store.js     Data model, saving, upgrades, money maths, periods
+        ├── schedule.js  Reminder date rules
+        ├── motion.js    Count-up, ripple, sheet open/close, toast, splash
+        ├── charts.js    Split bar, ranked bars, budget rings, empty states
+        ├── forms.js     Entry, reminder, budget and restore sheets
+        ├── screens.js   One function per tab
+        └── app.js       Start-up, render, theme, tap routing (ACTIONS table)
+```
+
+### How to change things
+- **Colours or feel:** edit `css/theme.css` only.
+- **A new button:** add `data-action="my-action"` in the HTML, then add `'my-action': el => …` to `ACTIONS` in `app.js`.
+- **A new screen section:** edit the tab's function in `screens.js`.
+- **Data changes:** always go through `commit(b => { … })` in `store.js`. It saves first and updates the app only if the save worked.
+- **Reminder date rules:** change `schedule.js` **and** `Bell.java` together.
+
+## Data
+Records are stored in app-private preferences as JSON (`v: 2`). Backups made with Kosh 0.1 (`v: 1`) are upgraded when you restore them. Amounts are stored in paise (whole numbers). Backup files are not encrypted, so keep them somewhere private.
+
+## Build
+- **GitHub Actions:** every push runs the smoke test and builds a debug APK. You can download it from the run's **Artifacts** section (`Kosh-debug-apk`).
+- **Locally:** use Android SDK 35, JDK 17 and Gradle 8.9, then run `gradle assembleDebug`. Use your own signing key for release builds.
+- **Test:** run `python3 checks/smoke.py`, which needs Playwright and Chrome. Add `--shots` to save phone-size screenshots to `checks/shots/`.
+
+## Not done yet
+Multi-account ledger, statement reconciliation, receipt photos, Hindi screens, encrypted backups, and testing on real devices. Don't treat Kosh as the only copy of your financial records.

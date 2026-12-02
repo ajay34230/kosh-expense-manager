@@ -1,0 +1,36 @@
+# Builds a debug APK on every push and pull request.
+# Download it from the run's "Artifacts" section (Kosh-debug-apk).
+name: Build APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Browser smoke test
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+          CHROME_BIN=$(python -c "from playwright.sync_api import sync_playwright as s; p=s().start(); print(p.chromium.executable_path); p.stop()") python checks/smoke.py
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kosh-debug-apk
+          path: build/outputs/apk/debug/*.apk
