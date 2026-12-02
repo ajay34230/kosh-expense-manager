@@ -33,7 +33,33 @@ function cloudResult(id, ok, payload) {
 }
 
 const cloudAccount = () => (Device && Device.cloudAccount ? Device.cloudAccount() : '');
-const cloudError = e => e.message === 'signin' ? 'Please sign in to Google again.' : e.message;
+/* Plain-language versions of the codes Cloud.java sends back. */
+const CLOUD_ERRORS = {
+  signin: 'Please sign in to Google again.',
+  setup: 'Google hasn’t approved this app yet: one-time setup needed.',
+  api: 'Turn on the Google Drive API in your Google Cloud project.',
+  offline: 'No internet connection.',
+  cancelled: 'Sign-in was cancelled.',
+};
+const cloudError = e => CLOUD_ERRORS[e.message] || e.message;
+const SHA1 = '73:C6:3A:09:04:17:14:18:54:E7:5A:93:04:CB:A3:4B:44:96:4B:75';
+
+/** Step-by-step help when Google refuses sign-in because setup is missing. */
+function cloudHelpSheet(reason) {
+  sheet('Finish Google setup',
+    `<p class="note">${esc(cloudError({ message: reason }))} Google only allows Drive sign-in for apps registered by their developer. Do this once at <b>console.cloud.google.com</b>:</p>
+     <ol class="steps">
+       <li>APIs &amp; Services → Library → <b>Google Drive API</b> → Enable</li>
+       <li>Google Auth Platform → Audience → External → add <b>your Gmail as a Test user</b></li>
+       <li>Data access → add scope <b>…/auth/drive.appdata</b></li>
+       <li>Clients → Create → <b>Android</b>, with:</li>
+     </ol>
+     <label>Package name<input readonly value="in.kosh.book" onclick="this.select()"></label>
+     <label>SHA-1 certificate fingerprint<input readonly value="${SHA1}" onclick="this.select()" style="font-size:12px;letter-spacing:-.2px"></label>
+     <p class="muted">Wait about 5 minutes after saving, then try again. Until then, “Save to Drive” works without sign-in.</p>
+     <div class="actions"><button type="button" class="btn primary" data-action="cloud-signin">${icon('cloud')} Try again</button>
+       <button type="button" class="btn" data-action="backup">${icon('upload')} Save to Drive</button></div>`, null);
+}
 
 /** "3 min ago", "Yesterday", … */
 function ago(ms) {
@@ -58,7 +84,10 @@ async function cloudSignIn() {
     const { email } = await cloudCall('signin');
     toast('Connected to ' + email);
     ok = true;
-  } catch (e) { toast(cloudError(e), 'error'); }
+  } catch (e) {
+    if (e.message === 'setup' || e.message === 'api') { setBusy(false); return cloudHelpSheet(e.message); }
+    toast(cloudError(e), 'error');
+  }
   setBusy(false);
   render();
   if (ok && !db.settings.lastBackup) backupNow(); // first backup right away
@@ -150,7 +179,9 @@ function cloudCard() {
   if (!email) return `<div class="card cloud-card">
       <div class="cloud-head"><span class="tile cloud-icon">${icon('cloud')}</span>
         <span class="grow"><b>Back up to Google Drive</b><br><small>Free · private Kosh folder in your own Drive</small></span></div>
-      <button class="btn primary block" data-action="cloud-signin" style="margin-top:14px">${icon('cloud')} Sign in with Google</button></div>`;
+      <button class="btn primary block" data-action="cloud-signin" style="margin-top:14px">${icon('cloud')} Sign in with Google</button>
+      <button class="btn block" data-action="backup" style="margin-top:8px">${icon('upload')} Save to Drive without sign-in</button>
+      <small class="muted" style="display:block;margin-top:6px">Opens Android’s save screen; pick <b>Drive</b> there. Works without any setup.</small></div>`;
   return `<div class="card cloud-card ${cloudState.busy ? 'busy' : ''}">
       <div class="cloud-head"><span class="tile cloud-icon">${icon('cloud')}</span>
         <span class="grow"><b>${esc(email)}</b><br><small>Last backup: ${ago(s.lastBackup)}${backupOverdue() ? ' · <span style="color:var(--danger)">overdue</span>' : ''}</small></span>

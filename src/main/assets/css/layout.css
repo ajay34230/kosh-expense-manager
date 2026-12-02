@@ -311,6 +311,10 @@ label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; mar
 .add-tile .glow { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .55) 50%, transparent 65%);
   transform: translateX(-120%); pointer-events: none; }
 
+/* Setup help steps */
+.steps { margin: 10px 0; padding-left: 20px; color: var(--ink); font-size: 14px; }
+.steps li { margin: 6px 0; }
+
 /* Credit card bill card */
 .cc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .cc-grid small { display: block; }

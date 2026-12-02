@@ -7,6 +7,8 @@ import android.content.IntentSender;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.api.Scope;
 
 import org.json.JSONArray;
@@ -122,11 +124,11 @@ final class Cloud {
         consentReply = null;
         if (work == null) return;
         try {
-            if (resultCode != Activity.RESULT_OK) throw new IOException("Sign-in cancelled");
+            if (resultCode != Activity.RESULT_OK) { reply.send(false, JSONObject.quote("cancelled")); return; }
             keep(Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data));
             work.run();
         } catch (Exception e) {
-            reply.send(false, JSONObject.quote("Sign-in cancelled"));
+            reply.send(false, JSONObject.quote(e instanceof ApiException ? friendly(e) : "cancelled"));
         }
     }
 
@@ -210,9 +212,18 @@ final class Cloud {
         return buf.toString("UTF-8");
     }
 
+    /** Short codes the web UI turns into plain-language help (see cloud.js → CLOUD_ERRORS). */
     private static String friendly(Exception e) {
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException)
-            return "No internet connection";
+            return "offline";
+        if (e instanceof ApiException) {
+            int code = ((ApiException) e).getStatusCode();
+            if (code == CommonStatusCodes.DEVELOPER_ERROR) return "setup";          // 10: app not registered / SHA-1 mismatch
+            if (code == CommonStatusCodes.NETWORK_ERROR) return "offline";
+            if (code == CommonStatusCodes.CANCELED || code == 12501) return "cancelled";
+            return "Google error " + code;
+        }
+        if (String.valueOf(e.getMessage()).contains("error 403")) return "api";   // Drive API not enabled
         String m = e.getMessage();
         return m == null || m.isEmpty() ? "Something went wrong" : m;
     }
