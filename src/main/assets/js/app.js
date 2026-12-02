@@ -47,7 +47,7 @@ function applyTheme(animate) {
   root.dataset.theme = choice === 'anime' ? 'anime' : dark ? 'dark' : 'light';
   choice === 'anime' ? Anime.start() : Anime.stop();
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-  if (Device && Device.chrome) Device.chrome(choice === 'anime' ? '#ffd9ec' : bg, !dark || choice === 'anime'); // match Android status/nav bars
+  if (Device && Device.chrome) Device.chrome(choice === 'anime' ? '#0b0a2a' : bg, !dark && choice !== 'anime'); // match Android status/nav bars
 }
 darkQuery.addEventListener?.('change', () => applyTheme(true));
 

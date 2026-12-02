@@ -92,33 +92,36 @@
   --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
 }
 
-/* Anime theme — pastel sakura sky. Animated scenery lives in css/anime.css. */
+/* Anime theme — twilight sky: indigo night, neon cyan + magenta, sunset gold.
+   Animated scenery lives in css/anime.css. */
 :root[data-theme="anime"] {
-  color-scheme: light;
-  --bg:        #fff4f8;
-  --surface:   rgb(255 255 255 / .78);
-  --surface-2: #fde7f0;
-  --line:      #f6cfe0;
-  --ink:   #3a2350;
-  --dim:   #7a5f8f;
-  --faint: #b39cc4;
-  --brand:      #e05297;
-  --brand-ink:  #ffffff;
-  --brand-soft: #ffe0ef;
-  --hero-a:     #6d4bd8;
-  --hero-b:     #e05297;
-  --gold:       #ffd36e;
-  --gold-soft:  #fff1c9;
-  --gold-ink:   #8a5a00;
-  --good:        #1f9e7a;
-  --good-soft:   #d8f5ea;
-  --warn:        #c27a00;
-  --warn-soft:   #fff0cc;
-  --danger:      #d93d5f;
-  --danger-soft: #ffe0e7;
+  color-scheme: dark;
+  --bg:        #140f33;
+  --surface:   rgb(38 28 86 / .62);
+  --surface-2: rgb(70 52 140 / .45);
+  --line:      rgb(150 130 255 / .28);
+  --ink:   #f3efff;
+  --dim:   #c3b8ef;
+  --faint: #8f84c4;
+  --brand:      #2fd8ff;
+  --brand-ink:  #12102e;
+  --brand-soft: rgb(47 216 255 / .16);
+  --hero-a:     #ff7a59;
+  --hero-b:     #b44dff;
+  --gold:       #ffd166;
+  --gold-soft:  rgb(255 209 102 / .16);
+  --gold-ink:   #ffd98a;
+  --good:        #4cf2b0;
+  --good-soft:   rgb(76 242 176 / .15);
+  --warn:        #ffc04d;
+  --warn-soft:   rgb(255 192 77 / .16);
+  --danger:      #ff5f9e;
+  --danger-soft: rgb(255 95 158 / .17);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --s4: #d28e05; --s5: #e24d8b; --s6: #9887ef;
   --r-md: 20px;
   --r-lg: 28px;
-  --shadow-1: 0 2px 6px rgb(224 82 151 / .10), 0 8px 24px rgb(109 75 216 / .10);
-  --shadow-2: 0 4px 10px rgb(224 82 151 / .16), 0 18px 44px rgb(109 75 216 / .22);
+  --shadow-1: 0 2px 8px rgb(0 0 0 / .25), 0 0 0 1px rgb(150 130 255 / .08);
+  --shadow-2: 0 10px 36px rgb(10 6 40 / .6), 0 0 24px rgb(180 77 255 / .18);
   --font-display: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 }
