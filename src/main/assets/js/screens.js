@@ -138,7 +138,7 @@ function homeScreen() {
   <div class="section-head"><h2>Coming up</h2><button class="link" data-action="go" data-value="Planner">Planner</button></div>
   ${soon.length ? `<div class="list stagger">${soon.map(({ r, d }) => `<div class="row" data-action="manage-rule" data-id="${r.id}">
       <span class="tile">${icon('bell')}</span>
-      <span class="grow"><span class="title">${esc(r.title)}</span><span class="meta">${relDay(d)}${r.p ? ' · ' + money(r.p) : ''}</span></span>
+      <span class="grow"><span class="title">${esc(r.title)}</span><span class="meta">${relDay(d)}${dueAmount(r, d) ? ' · ' + money(dueAmount(r, d)) : ''}</span></span>
       <button type="button" class="btn sm" data-action="mark-paid" data-id="${r.id}" data-date="${d}">Paid</button></div>`).join('')}</div>`
     : emptyState('calendar', 'Nothing due soon', 'Add bills, EMIs and SIPs to get reminded before they are due.',
         '<button class="btn primary" data-action="new-rule" style="margin-top:10px">New reminder</button>')}
@@ -247,7 +247,8 @@ function plannerScreen() {
   return `<h1>Planner</h1>
     ${Device && !Device.alertsEnabled() ? `<div class="card" style="border-color:var(--warn)"><b>Notifications are off</b>
       <p>Turn on Kosh notifications in Android settings to get alerts outside the app.</p></div>` : ''}
-    <button class="btn primary block" data-action="new-rule">${icon('plus')} New reminder</button>
+    <div class="actions" style="margin-top:0"><button class="btn primary" data-action="new-rule">${icon('plus')} Reminder</button>
+      <button class="btn" data-action="new-card">${icon('card')} Card bill</button></div>
     <div class="stagger" style="margin-top:6px">${rules.map(r => {
       const next = upcoming(r, today(), 1)[0], late = recentUnpaid(r), last = lastDue(r);
       let progress = '';
@@ -256,6 +257,7 @@ function plannerScreen() {
         progress = `<div class="track" style="margin:12px 0 4px"><span class="grow-x" style="width:${100 * done / r.count}%"></span></div>
           <small>${done} of ${r.count} payments done</small>`;
       }
+      if (isCardRule(r)) return cardBillCard(r);
       return `<article class="card" data-action="manage-rule" data-id="${r.id}" style="cursor:pointer">
         <div class="section-head"><h3>${esc(r.title)}</h3>
           <span class="pill">${REPEAT[r.every]}${r.count ? ' · ' + r.count + '×' : r.end ? ' · until ' + fmtShort(r.end) : ''}</span></div>
@@ -320,7 +322,10 @@ function accountsSheet() {
         <span class="tile loan">${icon('hand')}</span><span class="grow"><span class="title">${esc(e.loan)}</span>
         <span class="meta">${e.kind === 'Lend' ? 'Owes you' : 'You owe'} · since ${fmtShort(e.date)}${e.due ? ' · due ' + fmtShort(e.due) : ''}</span></span>
         <span class="amt num">${money(remaining(e))}</span></button>`).join('')}</div>` : '<p>No open loans.</p>'}
-    <h3>Cards</h3>
+    <h3>Card bills</h3>
+    <div class="stagger" style="margin:6px 0 10px">${db.rules.filter(isCardRule).map(cardBillCard).join('')}</div>
+    <button type="button" class="btn block" data-action="new-card">${icon('plus')} Add card bill reminder</button>
+    <h3 style="margin-top:18px">Recorded card balances</h3>
     ${cards.length ? `<div class="list stagger" style="margin-top:8px">${cards.map(([n, b]) => `<div class="row" style="cursor:default"><span class="tile out">${icon('card')}</span>
         <span class="grow"><span class="title">${esc(n)}</span><span class="meta">Unpaid balance</span></span><span class="amt num">${money(b)}</span></div>`).join('')}</div>` : '<p>No unpaid card balances.</p>'}`, null);
   stagger($('#form'));

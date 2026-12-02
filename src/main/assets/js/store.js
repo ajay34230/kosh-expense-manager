@@ -122,6 +122,7 @@ let db = loadBook();
 function commit(change) {
   const next = clone(db);
   change(next);
+  if (typeof settleCardDues === 'function') settleCardDues(next); // card bills: mark cleared dues paid
   const s = JSON.stringify(next);
   try {
     if (Device) { if (!Device.save(s)) throw new Error(); }
@@ -151,7 +152,8 @@ function cardBalance(name, upTo = today(), ignoreId) {
     x => x.kind === 'Card purchase' ? x.p : x.kind === 'Card bill payment' ? -x.p : 0);
 }
 
-const cardNames = () => [...new Set(db.entries.filter(e => e.kind === 'Card purchase').map(e => e.loan).filter(Boolean))];
+const cardNames = () => [...new Set([...db.entries.filter(e => e.kind === 'Card purchase').map(e => e.loan),
+  ...db.rules.filter(r => r.card).map(r => r.loan)].filter(Boolean))];
 
 /** Short secondary line for a transaction row. */
 function describe(e) {

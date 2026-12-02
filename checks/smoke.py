@@ -179,6 +179,24 @@ def run(pw, shots=False):
     assert rule['paid'] == [page.evaluate('today()')]
     assert page.evaluate("db.entries.some(e => e.rule && e.item === 'Electricity')")
 
+    # --- credit card bill reminder: bill, part payment, settle ------------
+    tab('Planner')
+    page.click('[data-action=new-card]'); settle()
+    fill({'loan': 'SBI card', 'date': page.evaluate('addDays(today(), 5)'), 'total': '10000', 'min': '1000'})
+    page.click('#form .btn.primary'); sheet_closed()
+    card = page.locator('.cc-card', has_text='SBI card')
+    assert 'Remaining' in card.inner_text() and '₹10,000' in card.inner_text()
+    card.locator('[data-action=mark-paid]').click(); settle()
+    assert page.input_value('#form [name=amount]') == '10000'
+    page.fill('#form [name=amount]', '4000'); page.click('#form .btn.primary'); sheet_closed()
+    r = page.evaluate("db.rules.find(r => r.card)")
+    due = page.evaluate("currentDue(db.rules.find(r => r.card))")
+    assert page.evaluate(f"billStatus(db.rules.find(r => r.card), '{due}').remaining") == 600000 and due not in r['paid']
+    page.locator('.cc-card', has_text='SBI card').locator('[data-action=mark-paid]').click(); settle()
+    assert page.input_value('#form [name=amount]') == '6000'
+    page.click('#form .btn.primary'); sheet_closed()
+    assert due in page.evaluate("db.rules.find(r => r.card).paid")         # fully paid → no more alerts
+
     # --- budgets -----------------------------------------------------------
     tab('More')
     page.click('[data-action=budgets]')

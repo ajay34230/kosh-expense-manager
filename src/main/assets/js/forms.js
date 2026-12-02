@@ -240,7 +240,7 @@ function saveEntry(d, old, f) {
     e.loan = loan.loan;
   } else delete e.source;
 
-  if (e.kind === 'Card bill payment' && e.p > cardBalance(e.loan, e.date, old?.id))
+  if (e.kind === 'Card bill payment' && !e.rule && !cardRule(e.loan) && e.p > cardBalance(e.loan, e.date, old?.id))
     return fail('Payment is more than the recorded card balance.', f.elements.amount);
 
   if (old && isLoan(old)) {
@@ -253,7 +253,7 @@ function saveEntry(d, old, f) {
     rememberNew(b, f);
     b.settings.lists.people = [...new Set([...(b.settings.lists.people || listOf('people')), ...newPeople])];
     if (isLoan(e)) b.entries.forEach(x => { if (x.source === e.id) x.loan = e.loan; });
-    if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); }
+    if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.card && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); } // card rules settle by amount
   }, old ? 'Changes saved' : 'Entry saved');
 }
 
@@ -375,6 +375,11 @@ function setRuleDate(id, date, list, add) {
 function markPaid(id, date) {
   const r = db.rules.find(x => x.id === id);
   if (!r) return;
+  if (isCardRule(r)) {
+    const s = billStatus(r, date);
+    return entryForm(undefined, { kind: 'Card bill payment', p: s.remaining || undefined, loan: r.loan, rule: r.id, ruleDue: date,
+      date: date <= today() ? date : today(), note: 'Card bill · due ' + fmtShort(date) });
+  }
   const kind = r.kind || 'Expense';
   const preset = { kind, p: r.p, rule: r.id, ruleDue: date, date: date <= today() ? date : today(), note: 'Reminder · due ' + fmtShort(date) };
   if (kind === 'Expense') Object.assign(preset, { item: r.title, category: 'Bills', who: 'Home' });
