@@ -179,6 +179,18 @@ def run(pw, shots=False):
     assert rule['paid'] == [page.evaluate('today()')]
     assert page.evaluate("db.entries.some(e => e.rule && e.item === 'Electricity')")
 
+    # --- reminder recorded as a custom category ("＋ Custom…") -------------
+    page.click('[data-action=new-rule]'); settle()
+    fill({'title': 'Tuition', 'date': page.evaluate('today()'), 'amt': '800'})
+    page.select_option('#form [name=rkind]', '__new')
+    page.fill('#form input[name=rkind]', 'School fees')
+    page.click('#form .btn.primary'); sheet_closed()
+    t = page.evaluate("db.rules.find(r => r.title === 'Tuition')")
+    assert t['kind'] == 'Expense' and t['category'] == 'School fees' and 'School fees' in page.evaluate("listOf('category')")
+    page.locator('.card', has_text='Tuition').locator('[data-action=mark-paid]').click(); settle()
+    assert page.input_value('#form [name=category]') == 'School fees'
+    page.click('[data-action=close-sheet]'); sheet_closed()
+
     # --- credit card bill reminder: bill, part payment, settle ------------
     tab('Planner')
     page.click('[data-action=new-card]'); settle()

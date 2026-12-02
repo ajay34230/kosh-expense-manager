@@ -9,11 +9,11 @@
    ========================================================================== */
 
 const LISTS = {
-  category: { title: 'Categories',     tab: 'Categories', field: 'category', defaults: ['Shopping', 'Food', 'Groceries', 'Travel', 'Health', 'Education', 'Family support', 'Bills', 'Other'] },
-  people:   { title: 'People',         tab: 'People',     field: 'who',      defaults: ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'] },
-  food:     { title: 'Food occasions', tab: 'Occasions',  field: 'food',     defaults: ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'] },
-  reasons:  { title: 'Reasons for giving', tab: 'Reasons', field: 'reason', defaults: ['Pocket money', 'Household support', 'Festival gift', 'Birthday gift', 'Medical help', 'Education', 'Wedding / function', 'Other'] },
-  fast:     { title: 'Food types',     tab: 'Food types', field: 'fast',     defaults: ['Regular food', 'Fast food', 'Snacks', 'Drinks'] },
+  category: { title: 'Categories',     one: 'category', tab: 'Categories', field: 'category', defaults: ['Shopping', 'Food', 'Groceries', 'Travel', 'Health', 'Education', 'Family support', 'Bills', 'Other'] },
+  people:   { title: 'People',         one: 'person', tab: 'People',     field: 'who',      defaults: ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'] },
+  food:     { title: 'Food occasions', one: 'food occasion', tab: 'Occasions',  field: 'food',     defaults: ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'] },
+  reasons:  { title: 'Reasons for giving', one: 'reason', tab: 'Reasons', field: 'reason', defaults: ['Pocket money', 'Household support', 'Festival gift', 'Birthday gift', 'Medical help', 'Education', 'Wedding / function', 'Other'] },
+  fast:     { title: 'Food types',     one: 'food type', tab: 'Food types', field: 'fast',     defaults: ['Regular food', 'Fast food', 'Snacks', 'Drinks'] },
 };
 const NEW = '__new';
 const PEOPLE = LISTS.people.defaults;
@@ -48,7 +48,7 @@ function wireChoices(f) {
     input.dataset.list = sel.dataset.list;
     input.required = true;
     input.maxLength = 40;
-    input.placeholder = 'Type a new ' + LISTS[sel.dataset.list].title.toLowerCase().replace(/s$/, '');
+    input.placeholder = 'Type a new ' + LISTS[sel.dataset.list].one;
     input.className = 'pop-in';
     sel.replaceWith(input);
     input.focus();
@@ -58,7 +58,7 @@ function wireChoices(f) {
 /** Inside commit(): add any new values typed into list fields. */
 function rememberNew(b, form) {
   b.settings.lists = b.settings.lists || {};
-  $$('input[data-list], select[data-list]', form).forEach(el => {
+  $$('input[data-list]', form).forEach(el => { // typed via "＋ Add new…" (dropdown values are already listed)
     const key = el.dataset.list, v = el.value.trim();
     const list = b.settings.lists[key] || [...LISTS[key].defaults];
     if (v && v !== NEW && !list.includes(v)) list.push(v);

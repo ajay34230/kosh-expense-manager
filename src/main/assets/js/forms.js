@@ -291,24 +291,30 @@ function ruleForm(old) {
     + '<div class="grid">' + field('lead', 'Remind days before', 'number', r.lead, 'required min="0" max="365"')
     + field('time', 'Alert time', 'time', r.time, 'required') + '</div>'
     + '<div class="grid">' + field('amt', 'Usual amount (optional)', 'number', r.p ? r.p / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="₹"')
-    + select('rkind', 'Record payment as', [['Expense', 'Expense'], ['SIP contribution', 'SIP'], ['Card bill payment', 'Card bill']], r.kind || 'Expense') + '</div>'
+    + recordAsField(r) + '</div>'
+    + '<div id="recordAs"></div>'
     + '<div id="preview" class="note"></div>',
     () => {
       const rule = read();
       if (!rule.title) return fail('Give the reminder a name.', f.elements.title);
       if (rule.end && rule.end < rule.date) return fail('End date is before the first due date.', f.elements.end);
       if (Device) Device.permission();
-      finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); }, old ? 'Reminder updated' : 'Reminder scheduled');
+      finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); rememberNew(b, f); }, old ? 'Reminder updated' : 'Reminder scheduled');
     }, old ? 'Save reminder' : 'Schedule reminder');
 
   function read() {
     const d = Object.fromEntries(new FormData(f));
     const rule = { id: old?.id || uid(), title: (d.title || '').trim(), date: d.date, every: d.every || 'month',
       end: d.mode === 'On date' ? d.end || '' : '', count: d.mode === 'After instalments' ? Number(d.count) || 0 : 0,
-      lead: Number(d.lead), time: d.time, skip: old?.skip || [], paid: old?.paid || [], kind: d.rkind };
+      lead: Number(d.lead), time: d.time, skip: old?.skip || [], paid: old?.paid || [] };
+    // "Record payment as": an entry type, or a custom category typed via "＋ Custom…" (recorded as an Expense)
+    const custom = d.rkind && !KINDS.includes(d.rkind) && d.rkind !== NEW;
+    rule.kind = custom ? 'Expense' : KINDS.includes(d.rkind) ? d.rkind : 'Expense';
+    if (rule.kind === 'Expense') rule.category = custom ? d.rkind.trim() : d.rcat || 'Bills';
+    if (rule.kind === 'Money given') rule.reason = d.rreason || '';
     const p = Math.round(Number(d.amt) * 100);
     if (p > 0) rule.p = p;
-    if (d.rkind !== 'Expense') rule.loan = rule.title;
+    if (['SIP contribution', 'Card bill payment', 'Lend'].includes(rule.kind)) rule.loan = rule.title;
     return rule;
   }
 
@@ -327,10 +333,28 @@ function ruleForm(old) {
       : m === 'After instalments' ? field('count', 'Number of payments', 'number', r.count || 6, 'required min="1" max="1200"') : '');
     preview();
   }
+  /** Extra question for the chosen payment type (category / reason). */
+  function recordAs() {
+    const k = f.elements.rkind?.value;
+    slot('recordAs', k === 'Expense' ? choice('rcat', 'Category', 'category', r.category || 'Bills')
+      : k === 'Money given' ? choice('rreason', 'Why?', 'reasons', r.reason || 'Household support') : '');
+  }
   f.elements.mode.onchange = ending;
   f.oninput = preview;
-  f.onchange = preview;
+  f.onchange = ev => { if (ev.target.name === 'rkind') recordAs(); preview(); };
+  wireChoices(f);
   ending();
+  recordAs();
+}
+
+/** "Record payment as" dropdown: common entry types + "＋ Custom…" for your own category. */
+function recordAsField(r) {
+  const types = [['Expense', 'Expense'], ['Money given', 'Money given'], ['SIP contribution', 'SIP'], ['Card bill payment', 'Card bill'],
+                 ['Repayment paid', 'Loan repayment'], ['Lend', 'Lend']];
+  const custom = r.kind === 'Expense' && r.category && !listOf('category').includes(r.category) ? r.category : '';
+  return `<label>Record payment as<select name="rkind" data-list="category">${options(types, r.kind || 'Expense')}
+    ${custom ? `<option value="${esc(custom)}" selected>${esc(custom)}</option>` : ''}
+    <option value="${NEW}">＋ Custom…</option></select></label>`;
 }
 
 /** Upcoming dates for a reminder with Skip / Restore / Mark paid on each. */
@@ -382,8 +406,9 @@ function markPaid(id, date) {
   }
   const kind = r.kind || 'Expense';
   const preset = { kind, p: r.p, rule: r.id, ruleDue: date, date: date <= today() ? date : today(), note: 'Reminder · due ' + fmtShort(date) };
-  if (kind === 'Expense') Object.assign(preset, { item: r.title, category: 'Bills', who: 'Home' });
-  else preset.loan = r.loan || r.title;
+  if (kind === 'Expense') Object.assign(preset, { item: r.title, category: r.category || 'Bills', who: 'Home' });
+  else if (kind === 'Money given') Object.assign(preset, { reason: r.reason });
+  else if (kind !== 'Repayment paid') preset.loan = r.loan || r.title;
   entryForm(undefined, preset);
 }
 
