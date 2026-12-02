@@ -84,22 +84,46 @@ def run(pw, shots=False):
     # --- several people per entry; amount split evenly in Analysis ---------
     e = page.evaluate("db.entries.find(e => e.item === 'Family dinner')")
     assert e['who'] == 'Wife, Mother, Nani', e['who']            # Home was un-ticked
-    assert 'Nani' in page.evaluate('db.settings.people')
+    assert 'Nani' in page.evaluate("listOf('people')")
     assert page.evaluate("splitByPerson([{who:'Wife, Mother, Nani', p:200000}]).map(x=>x.p)") == [66667, 66667, 66666]
 
     # --- filters: person, category, picked date ------------------------------
     tab('Ledger')
-    page.select_option('[data-filter=person]', 'Nani')
+    page.click('[data-action=filters] >> nth=-1'); settle()
+    page.select_option('#form [name=person]', 'Nani')
+    page.click('#form .btn.primary'); sheet_closed()
     assert page.locator('#results .row').count() == 1 and 'Family dinner' in page.locator('#results').inner_text()
     assert page.evaluate("spendTotal(periodEntries())") == 66666      # Nani is third in the split: ₹666.66
     tab('Analysis')                                                   # filter carries over
     assert page.locator('.hero').inner_text().startswith('NANI')
-    page.click('[data-action=clear-filters]')
+    page.click('.chip[data-action=unfilter]')                        # remove the chip
     tab('Ledger')
     page.evaluate("ui.period='Day'; ui.anchor=addDays(today(),-1); render()")   # a day with no entries
     assert 'No matching entries' in page.locator('#results').inner_text()
-    page.click('[data-action=clear-filters]')
+    page.evaluate("ui.period='Month'; ui.anchor=today(); render()")
     assert page.evaluate('ui.period') == 'Month' and page.locator('#results .row').count() == 6
+
+    # --- custom values: "＋ Add new…" category, then rename it everywhere ---
+    page.click('#nav button[data-value="Home"]'); page.click('.fab'); settle()
+    page.fill('#form [name=amount]', '300'); page.fill('#form [name=item]', 'Diya')
+    page.select_option('#form [name=category]', '__new')
+    page.fill('#form input[name=category]', 'Festivals')
+    page.click('#form .btn.primary'); sheet_closed()
+    assert 'Festivals' in page.evaluate("listOf('category')")
+    page.evaluate("listsSheet('category')"); settle()
+    page.click('[data-action=list-rename][data-value=Festivals]')
+    page.fill('#form .row input', 'Festivals & puja'); page.keyboard.press('Enter')
+    page.wait_for_function("db.entries.some(e => e.category === 'Festivals & puja')")
+    page.click('[data-action=close-sheet]'); sheet_closed()
+
+    # --- money given: to whom, why, remarks; leaves cash, not spending ------
+    cash = page.evaluate('cashBalance()'); spent = page.evaluate("sum(db.entries.filter(isSpend), e => e.p)")
+    add('Money given', 1000, who='Mother', reason='Medical help', note='Eye check-up')
+    g = page.evaluate("db.entries.find(e => e.kind === 'Money given')")
+    assert g['who'] == 'Mother' and g['reason'] == 'Medical help' and g['note'] == 'Eye check-up'
+    assert page.evaluate('cashBalance()') == cash - 100000
+    assert page.evaluate("sum(db.entries.filter(isSpend), e => e.p)") == spent
+    assert 'Given to Mother' in page.locator('main').inner_text()
 
     # --- over-payment is refused ------------------------------------------
     tab('Ledger')  # the + button only shows on Home and Ledger
@@ -158,7 +182,7 @@ def run(pw, shots=False):
     # --- budgets -----------------------------------------------------------
     tab('More')
     page.click('[data-action=budgets]')
-    fill({'b_Food': '2000', 'b_Bills': '1000'})
+    fill({'b1': '2000', 'b7': '1000'})   # fields follow the category list: 1 = Food, 7 = Bills
     page.click('#form .btn.primary'); sheet_closed()
     assert page.evaluate('db.budgets') == {'Food': 200000, 'Bills': 100000}
 

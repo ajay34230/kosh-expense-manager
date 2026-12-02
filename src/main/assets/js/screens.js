@@ -8,13 +8,13 @@
 const ui = { tab: 'Home', period: 'Month', anchor: today(), search: '', show: 'All',
              person: '', category: '', shop: '', platform: '' }; // filters shared by Ledger + Analysis
 
-const TABS = [['Home', 'home'], ['Ledger', 'ledger'], ['Analysis', 'chart'], ['Planner', 'calendar'], ['More', 'more']];
+const TABS = [['Home', 'home'], ['Ledger', 'ledger'], ['Analysis', 'chart'], ['Planner', 'calendar'], ['More', 'gear']];
 
 /* ---- Shared pieces ------------------------------------------------------- */
 
 function row(e) {
   const m = KIND_META[e.kind], incoming = cashEffect(e) > 0;
-  const title = e.item || e.loan || e.kind;
+  const title = isGiven(e) ? 'Given to ' + (e.who || '—') : e.item || e.loan || e.kind;
   const meta = [e.kind === 'Expense' ? '' : m.label, describe({ ...e, loan: e.loan === title ? '' : e.loan })].filter(Boolean).join(' · ');
   return `<button type="button" class="row" data-action="edit-entry" data-id="${e.id}">
       <span class="tile ${m.tone}">${icon(m.icon)}</span>
@@ -24,23 +24,33 @@ function row(e) {
     </button>`;
 }
 
+/**
+ * One compact bar for Ledger and Analysis: ‹ period › plus a Filters button,
+ * then removable chips for whatever is filtered. Everything else lives in
+ * the Filters sheet (filtersSheet).
+ */
 function periodControls() {
-  const atEnd = inPeriod(today(), ui.period, ui.anchor); // can't step into the future
-  return `<div class="chips">${PERIODS.map(p => `<button type="button" class="chip ${p === ui.period ? 'on' : ''}" data-action="period" data-value="${p}">${p}</button>`).join('')}</div>
-    ${ui.period === 'All time' ? '' : `<div class="stepper">
-      <button type="button" aria-label="Previous" data-action="step" data-value="-1">${icon('left')}</button>
-      <b>${esc(periodLabel(ui.period, ui.anchor))}</b>
-      <button type="button" aria-label="Next" data-action="step" data-value="1" ${atEnd ? 'disabled' : ''}>${icon('right')}</button></div>`}`;
+  const atEnd = ui.period === 'All time' || inPeriod(today(), ui.period, ui.anchor); // can't step into the future
+  const active = activeFilters();
+  return `<div class="periodbar">
+      <button type="button" class="icon-btn" aria-label="Previous" data-action="step" data-value="-1" ${ui.period === 'All time' ? 'disabled' : ''}>${icon('left')}</button>
+      <button type="button" class="period-label" data-action="filters"><small>${esc(ui.period)}</small><b>${esc(periodLabel(ui.period, ui.anchor))}</b></button>
+      <button type="button" class="icon-btn" aria-label="Next" data-action="step" data-value="1" ${atEnd ? 'disabled' : ''}>${icon('right')}</button>
+      <button type="button" class="btn sm filter-btn ${active.length ? 'on' : ''}" data-action="filters">${icon('filter')} Filters${active.length ? ` <span class="count">${active.length}</span>` : ''}</button>
+    </div>
+    ${active.length ? `<div class="chips">${active.map(([k, label]) =>
+      `<button type="button" class="chip on" data-action="unfilter" data-value="${k}">${esc(label)} ✕</button>`).join('')}</div>` : ''}
+    ${ui.person ? `<p class="muted">Shared expenses count ${esc(ui.person)}’s equal share in totals.</p>` : ''}`;
 }
 
 /* ---- Filters (date, person, category, shop, platform) ---------------------- */
-const FILTERS = [['person', 'All people'], ['category', 'All categories'], ['shop', 'All shops'], ['platform', 'All platforms']];
+const FILTERS = [['person', 'All people', 'Person'], ['category', 'All categories', 'Category'], ['shop', 'All shops', 'Shop'], ['platform', 'All platforms', 'Platform']];
 const filtersOn = () => FILTERS.some(([k]) => ui[k]);
 
 /** Does an entry pass the active filters? Person/category/shop/platform only apply to spending. */
 function matchFilters(e) {
   if (!filtersOn()) return true;
-  if (!isSpend(e)) return false;
+  if (!isSpend(e) && !(isGiven(e) && ui.person && !ui.category && !ui.shop && !ui.platform)) return false; // a person filter also shows money given to them
   return (!ui.person || peopleOf(e).includes(ui.person))
     && (!ui.category || (e.category || 'Other') === ui.category)
     && (!ui.shop || e.shop === ui.shop)
@@ -52,20 +62,44 @@ const spendTotal = xs => ui.person
   ? sum(splitByPerson(xs.filter(isSpend)).filter(x => x.who === ui.person), x => x.p)
   : sum(xs.filter(isSpend), e => e.p);
 
-function filterBar() {
-  const spend = db.entries.filter(isSpend);
-  const values = { person: allPeople(), category: CATEGORIES,
-    shop: [...new Set(spend.map(e => e.shop).filter(Boolean))].sort(),
-    platform: [...new Set(spend.map(e => e.platform).filter(Boolean))].sort() };
-  return `<div class="filters">
-      <label class="fpill ${ui.period === 'Day' ? 'on' : ''}">${icon('calendar')}<span>${ui.period === 'Day' ? fmtShort(ui.anchor) : 'Pick date'}</span>
-        <input type="date" id="pickDate" value="${ui.anchor}" max="${today()}" aria-label="Pick a date"></label>
-      ${FILTERS.filter(([k]) => values[k].length || ui[k]).map(([k, all]) => `<select class="fpill ${ui[k] ? 'on' : ''}" data-filter="${k}" aria-label="${all}">
-          <option value="">${all}</option>${options(values[k], ui[k])}</select>`).join('')}
-      ${filtersOn() || ui.period === 'Day' ? `<button type="button" class="fpill clear" data-action="clear-filters">${icon('close')}Clear</button>` : ''}
-    </div>
-    ${ui.person ? `<p class="muted">Shared expenses count ${esc(ui.person)}’s equal share in totals.</p>` : ''}`;
+/** Active filters as [key, label] for the removable chips. */
+function activeFilters() {
+  const list = FILTERS.filter(([k]) => ui[k]).map(([k]) => [k, ui[k]]);
+  if (ui.tab === 'Ledger' && ui.show !== 'All') list.unshift(['show', ui.show]);
+  return list;
 }
+
+/** Values that can be picked for each filter. */
+function filterValues() {
+  const spend = db.entries.filter(isSpend), uniq = xs => [...new Set(xs.filter(Boolean))];
+  return { person: allPeople(), category: uniq([...listOf('category'), ...spend.map(e => e.category)]),
+    shop: uniq(spend.map(e => e.shop)).sort(), platform: uniq(spend.map(e => e.platform)).sort() };
+}
+
+/** The Filters sheet: period, exact date, entry type (Ledger), person, category, shop, platform. */
+function filtersSheet() {
+  const values = filterValues();
+  const f = sheet('Filters',
+    `<div class="field">Period<div class="chips wrap">${PERIODS.map(p => `<label class="chip-radio"><input type="radio" name="period" value="${p}" ${p === ui.period ? 'checked' : ''}><span>${p}</span></label>`).join('')}</div></div>`
+    + field('anchor', 'Show the period containing this date', 'date', ui.anchor, `max="${today()}"`)
+    + (ui.tab === 'Ledger' ? `<div class="field">Entry type<div class="chips wrap">${Object.keys(SHOW).map(k => `<label class="chip-radio"><input type="radio" name="show" value="${k}" ${k === ui.show ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div></div>` : '')
+    + '<div class="grid">' + FILTERS.map(([k, all, label]) => `<label>${label}
+        <select name="${k}"><option value="">${all}</option>${options(values[k], ui[k])}</select></label>`).join('') + '</div>',
+    d => {
+      ui.period = d.period; ui.anchor = d.anchor || today();
+      if (d.show) ui.show = d.show;
+      FILTERS.forEach(([k]) => { ui[k] = d[k] || ''; });
+      closeSheet(); render();
+    }, 'Show results',
+    `<button type="button" class="btn block" style="margin-top:8px" data-action="clear-filters">Reset all</button>`);
+  // picking an exact date switches to the Day view
+  f.elements.anchor.onchange = () => { const day = f.querySelector('[name=period][value=Day]'); if (day) day.checked = true; };
+}
+
+/** Money given; with a person selected, only their share. */
+const givenTotal = xs => ui.person
+  ? sum(splitByPerson(xs.filter(isGiven)).filter(x => x.who === ui.person), x => x.p)
+  : sum(xs.filter(isGiven), e => e.p);
 
 const periodEntries = () => byNewest(db.entries.filter(e => inPeriod(e.date, ui.period, ui.anchor) && matchFilters(e)));
 
@@ -125,7 +159,7 @@ function budgetBars(monthEntries, budgets) {
 
 /* ---- Ledger -------------------------------------------------------------- */
 const SHOW = {
-  All: () => true, Spending: isSpend, Income: e => e.kind === 'Income' || e.kind === 'Opening cash',
+  All: () => true, Spending: isSpend, Given: isGiven, Income: e => e.kind === 'Income' || e.kind === 'Opening cash',
   Loans: e => isLoan(e) || isRepay(e), Cards: e => e.kind === 'Card purchase' || e.kind === 'Card bill payment',
   SIP: e => e.kind === 'SIP contribution',
 };
@@ -133,10 +167,7 @@ const SHOW = {
 function ledgerScreen() {
   return `<h1>Ledger</h1>
     ${periodControls()}
-    ${filterBar()}
     <div class="search">${icon('search')}<input id="search" type="search" placeholder="Search people, items, shops…" value="${esc(ui.search)}" autocomplete="off"></div>
-    <div class="chips">${Object.keys(SHOW).map(k => `<button type="button" class="chip ${k === ui.show ? 'on' : ''}" data-action="show" data-value="${k}">${k}</button>`).join('')}
-</div>
     <div id="results"></div>`;
 }
 
@@ -152,7 +183,8 @@ function ledgerResults() {
   const days = new Map();
   for (const e of xs) (days.get(e.date) || days.set(e.date, []).get(e.date)).push(e);
   box.innerHTML = `<div class="stats stagger"><div class="stat"><small>Money in</small><b class="num amt in">${money(inflow)}</b></div>
-      <div class="stat"><small>Spent</small><b class="num">${money(out)}</b></div></div>`
+      <div class="stat"><small>Spent</small><b class="num">${money(out)}</b></div>
+      ${xs.some(isGiven) ? `<div class="stat"><small>Money given</small><b class="num">${money(givenTotal(xs))}</b></div>` : ''}</div>`
     + [...days].map(([d, list]) => `<div class="date-head" data-action="day" data-value="${d}" role="button"><span>${relDay(d)} ${icon('right', 'head-i')}</span><span class="num">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
       <div class="list stagger">${list.map(row).join('')}</div>`).join('');
   stagger(box);
@@ -178,7 +210,6 @@ function analysisScreen() {
   return `<h1>Analysis</h1>
     <p class="print-only">${esc(periodLabel(ui.period, ui.anchor))} · generated ${fmtDate(today())}</p>
     ${periodControls()}
-    ${filterBar()}
     <section class="hero"><span class="shine"></span><small>${ui.person ? esc(ui.person.toUpperCase()) + ' · ' : ''}SPENT IN ${esc(periodLabel(ui.period, ui.anchor).toUpperCase())}</small>
       <strong class="num" data-count="${total}" data-key="pspend">${money(total)}</strong>
       <div class="metrics"><div><small>Entries</small><b class="num">${spend.length}</b></div>
@@ -195,6 +226,10 @@ function analysisScreen() {
           return `<div class="stat budget">${ring(used / limit)}<div><b class="num" style="font-size:15px">${money(used)}</b><br>
             <small>${esc(cat)} · ${used > limit ? money(used - limit) + ' over' : money(limit - used) + ' left'}</small></div></div>`; }).join('')}</div>`
         : '<p>Set monthly limits to see how each category is tracking.</p>'}` : ''}
+
+    ${xs.some(isGiven) ? `<div class="section-head"><h2>Money given</h2><b class="num">${money(givenTotal(xs))}</b></div>
+      <div class="card"><h3>To whom</h3>${rankBars(splitByPerson(xs.filter(isGiven)), e => e.who)}</div>
+      <div class="card"><h3>Why</h3>${rankBars(xs.filter(isGiven), e => e.reason || 'Other')}</div>` : ''}
 
     <div class="stagger">${dims.map(([title, k]) => `<section class="card"><h3>${title}</h3>${
       k === 'who' ? rankBars(splitByPerson(spend), e => e.who) : rankBars(spend.filter(e => e[k]), e => e[k])}</section>`).join('')}</div>
@@ -233,46 +268,62 @@ function plannerScreen() {
     ${rules.length ? '' : emptyState('bell', 'No reminders yet', 'Choose the first due date and how often it repeats. Kosh reminds you before each one.')}`;
 }
 
-/* ---- More ---------------------------------------------------------------- */
+/* ---- Settings (the "More" tab) ------------------------------------------
+   Sections: Accounts · Organise · Your data · Appearance · About */
+const menuRow = (action, ic, tone, title, meta) => `<button type="button" class="row" data-action="${action}">
+    <span class="tile ${tone}">${icon(ic)}</span><span class="grow"><span class="title">${title}</span><span class="meta">${meta}</span></span>${icon('right', 'chev')}</button>`;
+
 function moreScreen() {
   const asof = db.entries.filter(e => e.date <= today());
-  const cards = cardNames().map(n => [n, cardBalance(n)]).filter(([, b]) => b > 0);
   const balances = [
-    ['Money to receive', totalOf(asof, 'Lend') - totalOf(asof, 'Repayment received'), 'arrowIn', 'in'],
-    ['Borrowed, still owed', totalOf(asof, 'Borrow') - totalOf(asof, 'Repayment paid'), 'hand', 'loan'],
-    ['Card outstanding', totalOf(asof, 'Card purchase') - totalOf(asof, 'Card bill payment'), 'card', 'out'],
-    ['Total SIP invested', totalOf(asof, 'SIP contribution'), 'growth', 'invest'],
+    ['To receive', totalOf(asof, 'Lend') - totalOf(asof, 'Repayment received'), 'arrowIn', 'in'],
+    ['You owe', totalOf(asof, 'Borrow') - totalOf(asof, 'Repayment paid'), 'hand', 'loan'],
+    ['Card dues', totalOf(asof, 'Card purchase') - totalOf(asof, 'Card bill payment'), 'card', 'out'],
+    ['SIP invested', totalOf(asof, 'SIP contribution'), 'growth', 'invest'],
   ];
-  const openLoans = db.entries.filter(e => isLoan(e) && remaining(e) > 0);
-  return `<h1>Accounts</h1>
+  const nBudgets = Object.keys(db.budgets).length;
+  return `<h1>Settings</h1>
+    <h2>Accounts</h2>
     <div class="stats stagger">${balances.map(([k, n, ic, tone], i) => `<div class="stat"><span class="tile ${tone}">${icon(ic)}</span>
       <small>${k}</small><b class="num" data-count="${n}" data-key="bal${i}">${money(n)}</b></div>`).join('')}</div>
+    <div class="list" style="margin-top:10px">${menuRow('accounts', 'wallet', '', 'Loans & cards', 'Who owes what, unpaid card balances')}</div>
 
-    ${openLoans.length ? `<h2>Open loans</h2><div class="list stagger">${openLoans.map(e => `<button type="button" class="row" data-action="edit-entry" data-id="${e.id}">
-        <span class="tile loan">${icon('hand')}</span><span class="grow"><span class="title">${esc(e.loan)}</span>
-        <span class="meta">${e.kind === 'Lend' ? 'Owes you' : 'You owe'} · since ${fmtShort(e.date)}${e.due ? ' · due ' + fmtShort(e.due) : ''}</span></span>
-        <span class="amt num">${money(remaining(e))}</span></button>`).join('')}</div>` : ''}
-    ${cards.length ? `<h2>Cards</h2><div class="list stagger">${cards.map(([n, b]) => `<div class="row" style="cursor:default"><span class="tile out">${icon('card')}</span>
-        <span class="grow"><span class="title">${esc(n)}</span><span class="meta">Unpaid balance</span></span><span class="amt num">${money(b)}</span></div>`).join('')}</div>` : ''}
+    <h2>Organise</h2>
+    <div class="list stagger">
+      ${menuRow('lists', 'ledger', 'invest', 'Categories & lists', `${listOf('category').length} categories · ${listOf('people').length} people · food lists`)}
+      ${menuRow('budgets', 'target', 'out', 'Monthly budgets', nBudgets ? nBudgets + ' category limit' + (nBudgets > 1 ? 's' : '') : 'No limits set')}
+      ${menuRow('go', 'bell', 'loan', 'Payment reminders', db.rules.length + ' reminder' + (db.rules.length === 1 ? '' : 's')).replace('data-action="go"', 'data-action="go" data-value="Planner"')}
+    </div>
+
+    <h2>Your data</h2>
+    ${cloudCard()}
+    <div class="list stagger" style="margin-top:10px">
+      ${menuRow('backup', 'download', '', 'Save backup file', 'A copy of everything, saved on this phone')}
+      ${menuRow('restore', 'upload', '', 'Restore from file', 'Replace Kosh data with a backup file')}
+      ${menuRow('csv', 'printer', '', 'Export this month as CSV', 'Opens in Excel or Google Sheets')}
+    </div>
 
     <h2>Appearance</h2>
     <div class="card">${segmented('theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['anime', 'Anime ✿']], db.settings.theme)}</div>
 
-    <h2>Budgets</h2>
-    <div class="card" style="display:flex;gap:14px;align-items:center"><span class="tile invest">${icon('target')}</span>
-      <span class="grow"><b>${Object.keys(db.budgets).length || 'No'} category limit${Object.keys(db.budgets).length === 1 ? '' : 's'}</b><br><small>Monthly spending limits</small></span>
-      <button class="btn sm" data-action="budgets">Manage</button></div>
-
-    <h2>Google Drive backup</h2>
-    ${cloudCard()}
-
-    <h2>Backup file</h2>
-    <div class="card"><p>Save or restore a backup file on this phone. Backup files are readable, so keep them somewhere safe.</p>
-      <div class="actions"><button class="btn" data-action="backup">${icon('download')} Save backup</button>
-        <button class="btn" data-action="restore">${icon('upload')} Restore</button></div></div>
-
     <div class="card flat" style="display:flex;gap:12px;align-items:center;margin-top:22px"><span class="tile">${icon('shield')}</span>
-      <small>Kosh keeps everything on this phone. Nothing is uploaded. Version 0.2</small></div>`;
+      <small>Kosh keeps everything on this phone. Nothing is uploaded unless you turn on Google Drive backup. Version 1.0</small></div>`;
+}
+
+/** Loans & cards detail sheet (opened from Settings → Accounts). */
+function accountsSheet() {
+  const openLoans = db.entries.filter(e => isLoan(e) && remaining(e) > 0);
+  const cards = cardNames().map(n => [n, cardBalance(n)]).filter(([, b]) => b > 0);
+  sheet('Loans & cards', `
+    <h3>Open loans</h3>
+    ${openLoans.length ? `<div class="list stagger" style="margin:8px 0 18px">${openLoans.map(e => `<button type="button" class="row" data-action="edit-entry" data-id="${e.id}">
+        <span class="tile loan">${icon('hand')}</span><span class="grow"><span class="title">${esc(e.loan)}</span>
+        <span class="meta">${e.kind === 'Lend' ? 'Owes you' : 'You owe'} · since ${fmtShort(e.date)}${e.due ? ' · due ' + fmtShort(e.due) : ''}</span></span>
+        <span class="amt num">${money(remaining(e))}</span></button>`).join('')}</div>` : '<p>No open loans.</p>'}
+    <h3>Cards</h3>
+    ${cards.length ? `<div class="list stagger" style="margin-top:8px">${cards.map(([n, b]) => `<div class="row" style="cursor:default"><span class="tile out">${icon('card')}</span>
+        <span class="grow"><span class="title">${esc(n)}</span><span class="meta">Unpaid balance</span></span><span class="amt num">${money(b)}</span></div>`).join('')}</div>` : '<p>No unpaid card balances.</p>'}`, null);
+  stagger($('#form'));
 }
 
 /** An entry for "Wife, Mother" counts half for each (paise split fairly). */

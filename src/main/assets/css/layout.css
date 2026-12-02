@@ -262,6 +262,25 @@ body:not([data-tab="Home"]):not([data-tab="Ledger"]) .fab { transform: scale(0) 
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
 
+/* Period bar + Filters (Ledger + Analysis) */
+.periodbar { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.period-label { flex: 1; border: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px;
+  display: flex; flex-direction: column; align-items: center; cursor: pointer; color: var(--ink); min-width: 0; }
+.period-label small { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; }
+.period-label b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.periodbar .icon-btn:disabled { opacity: .35; }
+.filter-btn svg { width: 17px; height: 17px; }
+.filter-btn.on { background: var(--brand-soft); color: var(--ink); }
+.filter-btn .count { background: var(--brand); color: var(--brand-ink); border-radius: 99px; font-size: 11px; padding: 1px 7px; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; margin: 6px 0 0; padding: 0; }
+.chip-radio { margin: 0; position: relative; }
+.chip-radio input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-radio span { display: block; border: 1px solid var(--line); background: var(--surface); color: var(--dim); border-radius: 99px;
+  padding: 7px 14px; font-size: 13px; font-weight: 650; cursor: pointer; transition: all var(--t-fast) ease; }
+.chip-radio input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.kind-group small { display: block; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; font-size: 10.5px; margin: 12px 0 2px; }
+.row .chev { width: 18px; height: 18px; color: var(--faint); }
+
 /* Filter bar (Ledger + Analysis) */
 .filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 6px; padding: 2px 18px 6px; }
 .filters::-webkit-scrollbar { display: none; }

@@ -17,7 +17,7 @@ function render() {
 
   $('#view').innerHTML = `<div class="screen ${dir}">${SCREENS[ui.tab]()}</div>`;
   $('#nav').innerHTML = '<span class="indicator"></span>' + TABS.map(([t, ic]) =>
-    `<button type="button" class="${t === ui.tab ? 'on' : ''}" data-action="go" data-value="${t}" aria-label="${t}">${icon(ic)}${t}</button>`).join('');
+    `<button type="button" class="${t === ui.tab ? 'on' : ''}" data-action="go" data-value="${t}" aria-label="${t === 'More' ? 'Settings' : t}">${icon(ic)}${t === 'More' ? 'Settings' : t}</button>`).join('');
 
   if (ui.tab === 'Ledger') {
     ledgerResults();
@@ -60,7 +60,7 @@ function fileOut(name, data) {
 }
 
 function exportCsv() {
-  const keys = ['date', 'kind', 'amountINR', 'category', 'item', 'shop', 'platform', 'channel', 'who', 'food', 'fast', 'loan', 'due', 'note'];
+  const keys = ['date', 'kind', 'amountINR', 'category', 'item', 'shop', 'platform', 'channel', 'who', 'reason', 'food', 'fast', 'loan', 'due', 'note'];
   // Prefix risky leading characters so spreadsheets never run them as formulas.
   const q = x => '"' + String(x ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"';
   const rows = periodEntries().map(e => keys.map(k => k === 'amountINR' ? e.p / 100 : e[k]));
@@ -95,10 +95,12 @@ const ACTIONS = {
   'step':           el => { ui.anchor = shiftAnchor(ui.anchor, ui.period, Number(el.dataset.value)); render(); },
   'show':           el => { ui.show = el.dataset.value; render(); },
   'filter-category':el => { ui.category = el.dataset.value; go('Ledger'); },
-  'clear-filters':  () => { FILTERS.forEach(([k]) => { ui[k] = ''; }); if (ui.period === 'Day') { ui.period = 'Month'; ui.anchor = today(); } render(); },
+  'clear-filters':  () => { FILTERS.forEach(([k]) => { ui[k] = ''; }); ui.show = 'All'; ui.period = 'Month'; ui.anchor = today(); closeSheet(); render(); },
+  'filters':        () => filtersSheet(),
+  'unfilter':       el => { ui[el.dataset.value] = el.dataset.value === 'show' ? 'All' : ''; render(); },
   'day':            el => { ui.period = 'Day'; ui.anchor = el.dataset.value; render(); scrollTo({ top: 0 }); },
   'print':          () => Device ? Device.printPage() : print(),
-  'csv':            () => exportCsv(),
+  'csv':            () => { if (ui.tab === 'More') { ui.period = 'Month'; ui.anchor = today(); } exportCsv(); },
   'backup':         () => fileOut('Kosh-backup-' + today() + '.json', JSON.stringify(db)),
   'restore':        () => pickBackup(),
   'cloud-signin':   () => cloudSignIn(),
@@ -107,22 +109,21 @@ const ACTIONS = {
   'backups':        () => backupsSheet(),
   'restore-cloud':  el => restoreCloud(el.dataset.id),
   'delete-backups': () => deleteBackups(),
+  'list-add':       el => listActions.add(el.dataset.key),
+  'list-remove':    el => listActions.remove(el.dataset.key, el.dataset.value),
+  'list-rename':    el => listActions.rename(el.dataset.key, el.dataset.value),
+  'list-reset':     el => listActions.reset(el.dataset.key),
+  'lists':          () => listsSheet(),
+  'accounts':       () => accountsSheet(),
   'keep':           el => changeKeep(Number(el.dataset.value)),
 };
 
 document.addEventListener('click', e => {
-  if (e.target.id === 'pickDate') { try { e.target.showPicker(); } catch { /* older WebView opens it natively */ } return; }
   if (e.target.closest('[data-stop]')) return; // e.g. a checkbox inside a tappable row
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const run = ACTIONS[el.dataset.action];
   if (run) { e.preventDefault(); run(el); }
-});
-
-// Filter bar: date picker and person/category/shop/platform dropdowns.
-document.addEventListener('change', e => {
-  if (e.target.id === 'pickDate' && e.target.value) { ui.period = 'Day'; ui.anchor = e.target.value; render(); }
-  else if (e.target.dataset.filter) { ui[e.target.dataset.filter] = e.target.value; render(); }
 });
 
 // Theme switch lives in a normal radio group on the More screen.

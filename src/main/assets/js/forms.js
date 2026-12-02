@@ -71,24 +71,19 @@ function confirmSheet(title, text, label, onYes) {
 
 /* ---- People picker ("Bought for") --------------------------------------
    Several people can be ticked for one entry. Stored as e.who = "Wife, Mother".
-   Custom names are remembered in settings.people. */
-const PEOPLE = ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'];
+   New names are added to the People list (Settings → Categories & lists). */
 const SEP = ', ';
 const peopleOf = e => (e.who ? e.who.split(SEP) : []);
 
 /** Presets + saved custom names + any name used in past entries. */
 function allPeople(extra = []) {
-  const used = db.entries.flatMap(peopleOf);
-  return [...new Set([...PEOPLE, ...(db.settings.people || []), ...used, ...extra])];
+  return [...new Set([...listOf('people'), ...db.entries.flatMap(peopleOf), ...extra])];
 }
 
-function peoplePicker(selected) {
-  const chip = name => {
-    const custom = !PEOPLE.includes(name);
-    return `<label class="pchip ${custom ? 'custom' : ''}"><input type="checkbox" name="who" value="${esc(name)}" ${selected.includes(name) ? 'checked' : ''}>
-      <span>${icon('check', 'tick-i')}${esc(name)}${custom ? `<i class="x" data-stop data-remove="${esc(name)}" aria-label="Remove ${esc(name)}">×</i>` : ''}</span></label>`;
-  };
-  return `<div class="field">Bought for <small>· tick one or more</small>
+function peoplePicker(selected, label = 'Bought for') {
+  const chip = name => `<label class="pchip"><input type="checkbox" name="who" value="${esc(name)}" ${selected.includes(name) ? 'checked' : ''}>
+      <span>${icon('check', 'tick-i')}${esc(name)}</span></label>`;
+  return `<div class="field">${label} <small>· tick one or more</small>
     <div class="people" id="people">${allPeople(selected).map(chip).join('')}
       <button type="button" class="pchip add" id="addPerson" data-stop>${icon('plus')}Add person</button></div></div>`;
 }
@@ -123,16 +118,6 @@ function wirePeople(f) {
     input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } };
     input.onblur = done;
   };
-  box.onclick = ev => {
-    const x = ev.target.closest('[data-remove]');
-    if (!x) return;
-    ev.preventDefault();
-    const name = x.dataset.remove;
-    commit(b => { b.settings.people = (b.settings.people || []).filter(p => p !== name); });
-    const chip = x.closest('.pchip');
-    chip.classList.add('leaving-chip');
-    setTimeout(() => chip.remove(), 250);
-  };
 }
 
 /**
@@ -143,13 +128,13 @@ function entryForm(old, preset = {}) {
   const e = old ? { ...old } : { kind: 'Expense', date: today(), ...preset };
   const linkedRepayments = old && isLoan(old) ? db.entries.filter(x => x.source === old.id) : [];
 
-  const kindPicker = `<div class="kind-grid">${KINDS.map(k => `<label><input type="radio" name="kind" value="${esc(k)}"
-      ${k === e.kind ? 'checked' : ''} ${linkedRepayments.length && k !== old.kind ? 'disabled' : ''}>
-      <span><i class="tile ${KIND_META[k].tone}" style="width:34px;height:34px">${icon(KIND_META[k].icon)}</i>${esc(KIND_META[k].label)}</span></label>`).join('')}</div>`;
+  const kindPicker = KIND_GROUPS.map(([group, kinds]) => `<div class="kind-group"><small>${group}</small><div class="kind-grid">${kinds.map(k =>
+      `<label><input type="radio" name="kind" value="${esc(k)}" ${k === e.kind ? 'checked' : ''} ${linkedRepayments.length && k !== old.kind ? 'disabled' : ''}>
+      <span><i class="tile ${KIND_META[k].tone}" style="width:34px;height:34px">${icon(KIND_META[k].icon)}</i>${esc(KIND_META[k].label)}</span></label>`).join('')}</div></div>`).join('');
 
   const f = sheet(old ? 'Edit entry' : 'New entry',
-    kindPicker
-    + field('amount', 'Amount (₹)', 'number', e.p ? e.p / 100 : '', 'class="amount num" min="0.01" max="999999999" step="0.01" inputmode="decimal" required placeholder="0"')
+    field('amount', 'Amount (₹)', 'number', e.p ? e.p / 100 : '', 'class="amount num" min="0.01" max="999999999" step="0.01" inputmode="decimal" required placeholder="0"')
+    + kindPicker
     + field('date', 'Date', 'date', e.date, `required max="${today()}"`)
     + '<div id="details"></div>'
     + field('note', 'Notes (optional)', 'text', e.note || '', 'placeholder="Purpose, bill number…"')
@@ -164,25 +149,34 @@ function entryForm(old, preset = {}) {
     let s = '';
     if (isSpend({ kind: k })) {
       s += field('item', 'What did you buy?', 'text', cur.item || '', 'required placeholder="Dinner, shoes, groceries…"')
-        + field('shop', 'Store, restaurant or seller', 'text', cur.shop || '', 'placeholder="Local market, restaurant name…"')
+        + field('shop', 'Store, restaurant or seller', 'text', cur.shop || '', 'list="shops" placeholder="Local market, restaurant name…"')
+        + suggest('shops', usedValues('shop'))
         + segmented('channel', 'How did you buy it?', ['In store', 'Online order'], cur.channel || 'In store')
         + '<div id="platform"></div>'
         + peoplePicker(cur.who ? peopleOf(cur) : old ? [] : ['Home'])
-        + select('category', 'Category', CATEGORIES, cur.category || 'Shopping')
+        + choice('category', 'Category', 'category', cur.category || 'Shopping')
         + '<div id="meal"></div>';
     }
-    if (k === 'Income') s += field('item', 'Source', 'text', cur.item || '', 'placeholder="Salary, freelance, gift…"');
+    if (k === 'Money given') {
+      s += peoplePicker(cur.who ? peopleOf(cur) : [], 'Given to')
+        + choice('reason', 'Why?', 'reasons', cur.reason || 'Pocket money')
+        + '<p class="note">Money given doesn’t come back and isn’t counted as shopping. To get it back later, use Lend instead.</p>';
+    }
+    if (k === 'Income') s += field('item', 'Source', 'text', cur.item || '', 'list="sources" placeholder="Salary, freelance, gift…"')
+      + suggest('sources', usedValues('item', x => x.kind === 'Income'));
     if (k === 'Card purchase' || k === 'Card bill payment') {
       s += field('loan', 'Card nickname', 'text', cur.loan || '', 'required list="cards" placeholder="e.g. HDFC daily card"')
         + `<datalist id="cards">${cardNames().map(v => `<option>${esc(v)}</option>`).join('')}</datalist>`;
       if (k === 'Card bill payment') s += '<div id="cardInfo" class="note"></div>';
     }
     if (isLoan({ kind: k })) {
-      s += field('loan', k === 'Lend' ? 'Lent to' : 'Borrowed from', 'text', cur.loan || '', 'required placeholder="Person’s name"')
+      s += field('loan', k === 'Lend' ? 'Lent to' : 'Borrowed from', 'text', cur.loan || '', 'required list="loanPeople" placeholder="Person’s name"')
+        + suggest('loanPeople', [...usedValues('loan', isLoan), ...listOf('people')])
         + field('due', 'Expected return date (optional)', 'date', cur.due || '');
       if (linkedRepayments.length) s += `<p class="note">${linkedRepayments.length} repayment(s) are linked to this loan.</p>`;
     }
-    if (k === 'SIP contribution') s += field('loan', 'SIP / fund name', 'text', cur.loan || '', 'required placeholder="e.g. Nifty 50 index fund"');
+    if (k === 'SIP contribution') s += field('loan', 'SIP / fund name', 'text', cur.loan || '', 'required list="funds" placeholder="e.g. Nifty 50 index fund"')
+      + suggest('funds', usedValues('loan', x => x.kind === 'SIP contribution'));
     if (isRepay({ kind: k })) {
       const want = k === 'Repayment received' ? 'Lend' : 'Borrow';
       const loans = db.entries.filter(x => x.kind === want && (remaining(x, old?.id) > 0 || x.id === cur.source));
@@ -199,18 +193,22 @@ function entryForm(old, preset = {}) {
   function wire() {
     const el = f.elements;
     const platform = () => slot('platform', el.channel?.value === 'Online order'
-      ? field('platform', 'Order platform or website', 'text', e.platform || '', 'placeholder="Amazon, Swiggy, store website…"') : '');
+      ? field('platform', 'Order platform or website', 'text', e.platform || '', 'list="platforms" placeholder="Amazon, Swiggy, store website…"')
+        + suggest('platforms', usedValues('platform')) : '');
     const meal = () => slot('meal', el.category?.value === 'Food'
-      ? '<div class="grid">' + select('food', 'Food occasion', ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'], e.food)
-        + select('fast', 'Food type', ['Regular food', 'Fast food', 'Snacks', 'Drinks'], e.fast) + '</div>' : '');
+      ? '<div class="grid">' + choice('food', 'Food occasion', 'food', e.food) + choice('fast', 'Food type', 'fast', e.fast) + '</div>' : '');
     const card = () => { const info = $('#cardInfo'); if (info) info.textContent = el.loan.value
       ? 'Unpaid on this card: ' + money(cardBalance(el.loan.value.trim(), el.date.value || today(), old?.id)) : 'Pick the card you are paying.'; };
     if (el.channel) [...f.querySelectorAll('[name=channel]')].forEach(r => r.onchange = platform);
-    if (el.category) el.category.onchange = meal;
+    f.oninput = ev => { if (ev.target.name === 'category') meal(); }; // dropdown or typed new category
     if ($('#cardInfo')) { el.loan.oninput = card; card(); }
-    if (el.channel) { platform(); meal(); wirePeople(f); }
+    if (el.channel) { platform(); meal(); }
+    wirePeople(f);
+    const note = $('[name=note]', f)?.closest('label');
+    if (note) note.firstChild.textContent = el.kind.value === 'Money given' ? 'Remarks (optional)' : 'Notes (optional)';
   }
 
+  wireChoices(f);
   [...f.querySelectorAll('[name=kind]')].forEach(r => r.onchange = details);
   details();
   if (!old) setTimeout(() => f.elements.amount?.focus({ preventScroll: true }), 380);
@@ -222,14 +220,17 @@ function saveEntry(d, old, f) {
   delete e.amount;
   const who = $$('[name=who]:checked', f).map(x => x.value);
   e.who = who.join(SEP);
-  const newPeople = who.filter(n => !PEOPLE.includes(n));
+  const newPeople = who.filter(n => !listOf('people').includes(n));
   for (const k of Object.keys(e)) if (typeof e[k] === 'string') { e[k] = e[k].trim(); if (!e[k]) delete e[k]; }
-  if (!isSpend(e)) for (const k of ['shop', 'channel', 'platform', 'who', 'category', 'food', 'fast']) delete e[k];
+  if (!isSpend(e)) for (const k of ['shop', 'channel', 'platform', 'category', 'food', 'fast']) delete e[k];
+  if (!isSpend(e) && !isGiven(e)) delete e.who;
+  if (!isGiven(e)) delete e.reason;
   if (e.channel !== 'Online order') delete e.platform;
   if (e.category !== 'Food') { delete e.food; delete e.fast; }
 
   if (!(e.p > 0)) return fail('Enter an amount above zero.', f.elements.amount);
   if (e.date > today()) return fail('The date can’t be in the future.', f.elements.date);
+  if (isGiven(e) && !e.who) return fail('Tick who you gave the money to.', $('#people', f));
 
   if (isRepay(e)) {
     const loan = db.entries.find(x => x.id === e.source);
@@ -249,7 +250,8 @@ function saveEntry(d, old, f) {
 
   return finish(b => {
     if (old) b.entries = b.entries.map(x => x.id === old.id ? e : x); else b.entries.push(e);
-    b.settings.people = [...new Set([...(b.settings.people || []), ...newPeople])];
+    rememberNew(b, f);
+    b.settings.lists.people = [...new Set([...(b.settings.lists.people || listOf('people')), ...newPeople])];
     if (isLoan(e)) b.entries.forEach(x => { if (x.source === e.id) x.loan = e.loan; });
     if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); }
   }, old ? 'Changes saved' : 'Entry saved');
@@ -386,10 +388,10 @@ function markPaid(id, date) {
 function budgetForm() {
   sheet('Monthly budgets',
     '<p>Set a monthly limit for the categories you want to watch. Leave blank for no limit.</p>'
-    + '<div class="grid">' + CATEGORIES.map(c => field('b_' + c, c, 'number', db.budgets[c] ? db.budgets[c] / 100 : '', 'min="0" step="1" inputmode="numeric" placeholder="No limit"')).join('') + '</div>',
+    + '<div class="grid">' + listOf('category').map((c, i) => field('b' + i, esc(c), 'number', db.budgets[c] ? db.budgets[c] / 100 : '', 'min="0" step="1" inputmode="numeric" placeholder="No limit"')).join('') + '</div>',
     d => finish(b => {
       b.budgets = {};
-      for (const c of CATEGORIES) { const p = Math.round(Number(d['b_' + c]) * 100); if (p > 0) b.budgets[c] = p; }
+      listOf('category').forEach((c, i) => { const p = Math.round(Number(d['b' + i]) * 100); if (p > 0) b.budgets[c] = p; });
     }, 'Budgets saved'), 'Save budgets');
 }
 

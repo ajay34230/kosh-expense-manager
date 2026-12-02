@@ -21,11 +21,17 @@
    ========================================================================== */
 
 const KINDS = ['Expense', 'Card purchase', 'Income', 'Opening cash', 'Lend', 'Borrow',
-               'Repayment received', 'Repayment paid', 'Card bill payment', 'SIP contribution'];
-const CATEGORIES = ['Shopping', 'Food', 'Groceries', 'Travel', 'Health', 'Education',
-                    'Family support', 'Bills', 'Other'];
+               'Repayment received', 'Repayment paid', 'Card bill payment', 'SIP contribution', 'Money given'];
 
 /** How each entry type looks and behaves. tone → tile colour, icon → glyph. */
+/** Entry types grouped for the picker in the entry form. */
+const KIND_GROUPS = [
+  ['Spending',        ['Expense', 'Card purchase', 'Money given']],
+  ['Money in',        ['Income', 'Opening cash', 'Repayment received']],
+  ['Loans',           ['Lend', 'Borrow', 'Repayment paid']],
+  ['Savings & cards', ['SIP contribution', 'Card bill payment']],
+];
+
 const KIND_META = {
   'Expense':            { icon: 'bag',      tone: 'out',    label: 'Expense' },
   'Card purchase':      { icon: 'card',     tone: 'out',    label: 'Card buy' },
@@ -37,10 +43,13 @@ const KIND_META = {
   'Repayment paid':     { icon: 'arrowOut', tone: 'loan',   label: 'Paid back' },
   'Card bill payment':  { icon: 'swap',     tone: '',       label: 'Card bill' },
   'SIP contribution':   { icon: 'growth',   tone: 'invest', label: 'SIP' },
+  'Money given':        { icon: 'gift',     tone: 'out',    label: 'Money given' },
 };
 
 const isSpend = e => e.kind === 'Expense' || e.kind === 'Card purchase';
 const isLoan = e => e.kind === 'Lend' || e.kind === 'Borrow';
+/** Money given to family that won't come back (gift / support). Not a loan, not shopping. */
+const isGiven = e => e.kind === 'Money given';
 const isRepay = e => e.kind === 'Repayment received' || e.kind === 'Repayment paid';
 const MONEY_IN = ['Income', 'Opening cash', 'Borrow', 'Repayment received'];
 
@@ -53,7 +62,13 @@ const emptyBook = () => upgrade({ v: 2, entries: [], rules: [] });
 function upgrade(b) {
   b.v = 2;
   b.budgets = b.budgets && typeof b.budgets === 'object' ? b.budgets : {};
-  b.settings = { theme: 'auto', backupEvery: 'off', backupKeep: 15, lastBackup: 0, backupFrom: 0, people: [], ...(b.settings || {}) };
+  b.settings = { theme: 'auto', backupEvery: 'off', backupKeep: 15, lastBackup: 0, backupFrom: 0, lists: {}, ...(b.settings || {}) };
+  // older books kept custom people in settings.people → fold them into the editable list
+  if (b.settings.people?.length) {
+    b.settings.lists = b.settings.lists || {};
+    b.settings.lists.people = [...new Set([...(b.settings.lists.people || ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter']), ...b.settings.people])];
+    delete b.settings.people;
+  }
   for (const r of b.rules) { r.every = r.every || 'month'; r.paid = r.paid || []; r.skip = r.skip || []; }
   return b;
 }
@@ -140,6 +155,7 @@ const cardNames = () => [...new Set(db.entries.filter(e => e.kind === 'Card purc
 
 /** Short secondary line for a transaction row. */
 function describe(e) {
+  if (isGiven(e)) return [e.reason, e.note].filter(Boolean).join(' · ');
   return [e.shop, e.platform, e.who && e.who !== 'Home' ? 'for ' + e.who : '', e.loan, e.food, e.category && !e.shop ? e.category : '',
           e.due ? 'due ' + fmtShort(e.due) : '', e.note].filter(Boolean).join(' · ');
 }
@@ -178,7 +194,7 @@ function periodLabel(period, anchor) {
   switch (period) {
     case 'Day': return fmtDate(anchor);
     case 'Week': { const s = weekStart(anchor); return fmtShort(s) + ' – ' + fmtShort(addDays(s, 6)); }
-    case 'Month': return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    case 'Month': return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
     case 'Quarter': return 'Q' + (Math.floor(m / 3) + 1) + ' ' + y;
     case 'Half year': return (m < 6 ? 'Jan – Jun ' : 'Jul – Dec ') + y;
     case 'Year': return String(y);

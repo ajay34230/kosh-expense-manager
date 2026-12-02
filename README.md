@@ -11,9 +11,11 @@ Kosh is an offline expense manager for a family. You can record what you spend a
 | **Analysis** | Spending for any day, week, month, quarter, half year, year, financial year or all time, compared with the previous period. Category split chart, budget rings, rankings by person, shop, platform, food occasion, food type and channel. Save as PDF or CSV |
 | **Planner** | **Weekly, monthly or yearly** reminders that run until removed, for a number of payments, or until a date. You can skip or restore single dates, use **Mark paid** to record the payment, and see progress through instalments |
 | **Google Drive backup** | Free backups to a private Kosh folder in your own Google Drive. **Back up now**, automatic **daily or weekly** backup with a **reminder** notification if it's missed, a **list of backups** (tap to restore, tick several to delete), and **keeps the newest 15** by default (change it with − / +) |
+| **Settings** | Accounts (loans, cards, SIP), **Categories & lists** (add / rename / remove categories, people, food lists, reasons; renaming updates past entries), budgets, reminders, Google Drive and file backups, theme |
+| **Filters** | One Filters sheet on Ledger and Analysis: period or exact date, entry type, person, category, shop, platform; active filters show as removable chips |
 | **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light, Dark or Anime theme** (sakura sky, falling petals, tap sparkles), and backup and restore |
 
-Entry types: Expense, Card purchase, Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
+Entry types (grouped in the form as Spending · Money in · Loans · Savings & cards): Expense, Card purchase, **Money given** (to family, not returned: to whom, why, remarks), Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
 
 ### Motion
 Kosh opens with a splash where the logo draws itself. Screens slide in the direction you move between tabs. Lists and cards appear one after another, and money amounts count up. The hero card has a slow moving gradient and a shine. Charts and budget rings fill in, and a ring shakes when you go over budget. Forms open in a bottom sheet with a spring and close with a glide. Buttons show a ripple when tapped, the bottom navigation has a sliding highlight, and the + button pops in. Fields shake when an entry is wrong. Toasts show a tick that draws itself, and the reminder banner has a ringing bell. If you turn on **Remove animations** in Android accessibility settings, Kosh switches these off.
@@ -42,6 +44,7 @@ src/main/
         ├── charts.js    Split bar, ranked bars, budget rings, empty states
         ├── anime.js     Petals, clouds and tap sparkles for the Anime theme
         ├── forms.js     Entry, reminder, budget and restore sheets
+        ├── lists.js     Editable lists + "＋ Add new…" fields + suggestions
         ├── cloud.js     Google Drive backup card, backups list, auto backup
         ├── screens.js   One function per tab
         └── app.js       Start-up, render, theme, tap routing (ACTIONS table)

@@ -3,7 +3,7 @@
    Kosh · charts.js — the small charts used on Analysis and Home.
    Colours come from the validated series tokens in theme.css (--s1 … --s6).
    Rule: a category keeps the same colour everywhere — colour follows the
-   category's fixed position in CATEGORIES, never its rank.
+   category's fixed slot in SERIES_ORDER, never its rank; custom categories share "other".
    ========================================================================== */
 
 /** Fixed colour for each category (6 validated slots; the rest share "other"). */
