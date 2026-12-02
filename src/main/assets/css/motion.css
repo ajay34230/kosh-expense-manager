@@ -59,6 +59,13 @@ dialog#sheet.closing::backdrop { animation: fade .26s ease reverse both; }
 .leaving-chip { animation: leave-chip .25s var(--ease-in-out) forwards; }
 @keyframes leave-chip { to { transform: scale(.4); opacity: 0; } }
 
+/* Planner tiles: shine sweeps across one after another; icon pops on tap */
+.add-tile .glow { animation: tile-shine 4.5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .35s + 1s); }
+@keyframes tile-shine { 0%, 70% { transform: translateX(-120%); } 90%, 100% { transform: translateX(120%); } }
+.add-tile:active { transform: scale(.95); }
+.add-tile:active .tile { animation: jelly .5s var(--ease-spring); }
+@keyframes jelly { 30% { transform: scale(1.25, .8); } 60% { transform: scale(.9, 1.15); } }
+
 /* Press feedback & ripple */
 .btn, .fab, .quick button, .chip, .icon-btn, .row, nav#nav button, .stepper button {
   transition: transform var(--t-fast) var(--ease-out), background-color var(--t-fast), color var(--t-med); }

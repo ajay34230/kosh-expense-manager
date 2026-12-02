@@ -21,7 +21,7 @@
    ========================================================================== */
 
 const KINDS = ['Expense', 'Card purchase', 'Income', 'Opening cash', 'Lend', 'Borrow',
-               'Repayment received', 'Repayment paid', 'Card bill payment', 'SIP contribution', 'Money given'];
+               'Repayment received', 'Repayment paid', 'Card bill payment', 'SIP contribution', 'Money given', 'Investment'];
 
 /** How each entry type looks and behaves. tone → tile colour, icon → glyph. */
 /** Entry types grouped for the picker in the entry form. */
@@ -29,7 +29,7 @@ const KIND_GROUPS = [
   ['Spending',        ['Expense', 'Card purchase', 'Money given']],
   ['Money in',        ['Income', 'Opening cash', 'Repayment received']],
   ['Loans',           ['Lend', 'Borrow', 'Repayment paid']],
-  ['Savings & cards', ['SIP contribution', 'Card bill payment']],
+  ['Savings & cards', ['SIP contribution', 'Investment', 'Card bill payment']],
 ];
 
 const KIND_META = {
@@ -43,6 +43,7 @@ const KIND_META = {
   'Repayment paid':     { icon: 'arrowOut', tone: 'loan',   label: 'Paid back' },
   'Card bill payment':  { icon: 'swap',     tone: '',       label: 'Card bill' },
   'SIP contribution':   { icon: 'growth',   tone: 'invest', label: 'SIP' },
+  'Investment':         { icon: 'piggy',    tone: 'invest', label: 'Investment' },
   'Money given':        { icon: 'gift',     tone: 'out',    label: 'Money given' },
 };
 
@@ -50,6 +51,8 @@ const isSpend = e => e.kind === 'Expense' || e.kind === 'Card purchase';
 const isLoan = e => e.kind === 'Lend' || e.kind === 'Borrow';
 /** Money given to family that won't come back (gift / support). Not a loan, not shopping. */
 const isGiven = e => e.kind === 'Money given';
+/** SIPs and other investments (FD, PPF, gold …) — money saved, not spent. */
+const isInvest = e => e.kind === 'SIP contribution' || e.kind === 'Investment';
 const isRepay = e => e.kind === 'Repayment received' || e.kind === 'Repayment paid';
 const MONEY_IN = ['Income', 'Opening cash', 'Borrow', 'Repayment received'];
 
@@ -159,6 +162,7 @@ const cardNames = () => [...new Set([...db.entries.filter(e => e.kind === 'Card 
 /** Short secondary line for a transaction row. */
 function describe(e) {
   if (isGiven(e)) return [e.reason, e.note].filter(Boolean).join(' · ');
+  if (e.kind === 'Investment') return [e.invest, e.note].filter(Boolean).join(' · ');
   return [e.shop, e.platform, e.who && e.who !== 'Home' ? 'for ' + e.who : '', e.loan, e.food, e.category && !e.shop ? e.category : '',
           e.due ? 'due ' + fmtShort(e.due) : '', e.note].filter(Boolean).join(' · ');
 }

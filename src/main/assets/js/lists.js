@@ -13,6 +13,7 @@ const LISTS = {
   people:   { title: 'People',         one: 'person', tab: 'People',     field: 'who',      defaults: ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'] },
   food:     { title: 'Food occasions', one: 'food occasion', tab: 'Occasions',  field: 'food',     defaults: ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'] },
   reasons:  { title: 'Reasons for giving', one: 'reason', tab: 'Reasons', field: 'reason', defaults: ['Pocket money', 'Household support', 'Festival gift', 'Birthday gift', 'Medical help', 'Education', 'Wedding / function', 'Other'] },
+  investments: { title: 'Investment types', one: 'investment type', tab: 'Investments', field: 'invest', defaults: ['Fixed deposit', 'Recurring deposit', 'PPF', 'NPS', 'Mutual fund', 'Stocks', 'Gold', 'Insurance premium'] },
   fast:     { title: 'Food types',     one: 'food type', tab: 'Food types', field: 'fast',     defaults: ['Regular food', 'Fast food', 'Snacks', 'Drinks'] },
 };
 const NEW = '__new';

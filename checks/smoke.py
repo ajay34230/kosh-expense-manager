@@ -151,7 +151,7 @@ def run(pw, shots=False):
 
     # --- monthly reminder: 6 instalments, alerts 2 days before ------------
     tab('Planner')
-    page.click('[data-action=new-rule]')
+    page.click('[data-preset=custom]')
     fill({'title': 'EMI', 'date': '2027-01-10'})
     page.select_option('#form [name=mode]', 'After instalments')
     page.click('#form .btn.primary'); sheet_closed()
@@ -180,7 +180,7 @@ def run(pw, shots=False):
     assert page.evaluate("db.entries.some(e => e.rule && e.item === 'Electricity')")
 
     # --- several alerts per reminder, Save & add another, SIP -----------------
-    page.click('[data-action=new-sip]'); settle()
+    page.click('[data-preset=sip]'); settle()
     fill({'title': 'Nifty SIP', 'date': page.evaluate('addDays(today(), 10)'), 'amt': '2500'})
     page.click('#form label:has([name=leads][value="7"]) span')        # 2 days is ticked by default
     page.click('#form label:has([name=leads][value="0"]) span')
@@ -190,6 +190,11 @@ def run(pw, shots=False):
     assert page.locator('#sheet').is_visible() and 'New SIP' in page.locator('#form h2').inner_text()   # next one ready
     page.click('[data-action=close-sheet]'); sheet_closed()
     assert 'Invested so far' in page.locator('.card', has_text='Nifty SIP').inner_text()
+
+    # --- investment entry with a custom type -------------------------------
+    tab('Home'); add('Investment', 5000, invest='Gold', loan='Gold coin')
+    assert page.evaluate("db.entries.some(e => e.kind === 'Investment' && e.invest === 'Gold')")
+    tab('Planner')
 
     # --- reminder recorded as a custom category ("＋ Custom…") -------------
     page.click('[data-action=new-rule]'); settle()
@@ -205,7 +210,7 @@ def run(pw, shots=False):
 
     # --- credit card bill reminder: bill, part payment, settle ------------
     tab('Planner')
-    page.click('[data-action=new-card]'); settle()
+    page.click('[data-preset=card]'); settle()
     fill({'loan': 'SBI card', 'date': page.evaluate('addDays(today(), 5)'), 'total': '10000', 'min': '1000'})
     page.click('#form .btn.primary'); sheet_closed()
     card = page.locator('.cc-card', has_text='SBI card')

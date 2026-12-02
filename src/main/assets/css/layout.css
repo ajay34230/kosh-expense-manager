@@ -295,6 +295,22 @@ label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; mar
 .date-head { cursor: pointer; }
 .date-head .head-i { width: 13px; height: 13px; vertical-align: -2px; opacity: .6; }
 
+/* Planner add tiles */
+.add-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.add-tile { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
+  padding: 14px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink);
+  background: linear-gradient(160deg, var(--surface), var(--surface-2)); box-shadow: var(--shadow-1); }
+.add-tile small { font-size: 10.5px; color: var(--dim); text-align: center; line-height: 1.2; }
+.add-tile .tile { width: 40px; height: 40px; border-radius: 13px; color: #fff; margin-bottom: 4px; box-shadow: 0 6px 14px rgb(0 0 0 / .15); }
+.t-bill .tile { background: linear-gradient(135deg, #f7a541, #e5642c); }
+.t-emi .tile { background: linear-gradient(135deg, #ff6f91, #c2448f); }
+.t-sip .tile { background: linear-gradient(135deg, #34c38f, #138a6a); }
+.t-invest .tile { background: linear-gradient(135deg, #f5c84c, #c8901a); }
+.t-card .tile { background: linear-gradient(135deg, #5b8def, #3a54c4); }
+.t-custom .tile { background: linear-gradient(135deg, #a47bff, #6d4bd8); }
+.add-tile .glow { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .55) 50%, transparent 65%);
+  transform: translateX(-120%); pointer-events: none; }
+
 /* Credit card bill card */
 .cc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .cc-grid small { display: block; }

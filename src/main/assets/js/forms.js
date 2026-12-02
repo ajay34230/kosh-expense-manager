@@ -157,6 +157,9 @@ function entryForm(old, preset = {}) {
         + choice('category', 'Category', 'category', cur.category || 'Shopping')
         + '<div id="meal"></div>';
     }
+    if (k === 'Investment') s += choice('invest', 'Investment type', 'investments', cur.invest || 'Fixed deposit')
+      + field('loan', 'Name / account (optional)', 'text', cur.loan || '', 'list="invNames" placeholder="e.g. SBI FD 2027"')
+      + suggest('invNames', usedValues('loan', x => x.kind === 'Investment'));
     if (k === 'Money given') {
       s += peoplePicker(cur.who ? peopleOf(cur) : [], 'Given to')
         + choice('reason', 'Why?', 'reasons', cur.reason || 'Pocket money')
@@ -225,6 +228,7 @@ function saveEntry(d, old, f) {
   if (!isSpend(e)) for (const k of ['shop', 'channel', 'platform', 'category', 'food', 'fast']) delete e[k];
   if (!isSpend(e) && !isGiven(e)) delete e.who;
   if (!isGiven(e)) delete e.reason;
+  if (e.kind !== 'Investment') delete e.invest;
   if (e.channel !== 'Online order') delete e.platform;
   if (e.category !== 'Food') { delete e.food; delete e.fast; }
 
@@ -284,8 +288,8 @@ function ruleForm(old, preset = {}) {
   const sip = r.kind === 'SIP contribution';
   const mode = r.count ? 'After instalments' : r.end ? 'On date' : 'Until removed';
 
-  const f = sheet(old ? 'Edit reminder' : sip ? 'New SIP' : 'New reminder',
-    (sip ? field('title', 'SIP / fund name', 'text', r.title, 'required list="funds" placeholder="e.g. Nifty 50 index fund"') + suggest('funds', usedValues('loan', x => x.kind === 'SIP contribution'))
+  const f = sheet(old ? 'Edit reminder' : preset.heading || (sip ? 'New SIP' : 'New reminder'),
+    (preset.label ? field('title', preset.label, 'text', '', `required placeholder="${preset.ph || ''}"`) : sip ? field('title', 'SIP / fund name', 'text', r.title, 'required list="funds" placeholder="e.g. Nifty 50 index fund"') + suggest('funds', usedValues('loan', x => x.kind === 'SIP contribution'))
       : field('title', 'Bill, EMI or SIP name', 'text', r.title, 'required placeholder="Electricity bill, car EMI, SIP…"'))
     + segmented('every', 'Repeats', Object.entries(REPEAT), r.every)
     + field('date', sip ? 'First SIP date' : 'First due date', 'date', r.date, 'required')
@@ -321,9 +325,10 @@ function ruleForm(old, preset = {}) {
     rule.kind = custom ? 'Expense' : KINDS.includes(d.rkind) ? d.rkind : 'Expense';
     if (rule.kind === 'Expense') rule.category = custom ? d.rkind.trim() : d.rcat || 'Bills';
     if (rule.kind === 'Money given') rule.reason = d.rreason || '';
+    if (rule.kind === 'Investment') rule.invest = d.rinvest || '';
     const p = Math.round(Number(d.amt) * 100);
     if (p > 0) rule.p = p;
-    if (['SIP contribution', 'Card bill payment', 'Lend'].includes(rule.kind)) rule.loan = rule.title;
+    if (['SIP contribution', 'Investment', 'Card bill payment', 'Lend'].includes(rule.kind)) rule.loan = rule.title;
     return rule;
   }
 
@@ -346,7 +351,8 @@ function ruleForm(old, preset = {}) {
   function recordAs() {
     const k = f.elements.rkind?.value;
     slot('recordAs', k === 'Expense' ? choice('rcat', 'Category', 'category', r.category || 'Bills')
-      : k === 'Money given' ? choice('rreason', 'Why?', 'reasons', r.reason || 'Household support') : '');
+      : k === 'Money given' ? choice('rreason', 'Why?', 'reasons', r.reason || 'Household support')
+      : k === 'Investment' ? choice('rinvest', 'Investment type', 'investments', r.invest || 'Fixed deposit') : '');
   }
   f.elements.mode.onchange = ending;
   f.oninput = preview;
@@ -376,7 +382,7 @@ function readLeads(f) {
 
 /** "Record payment as" dropdown: common entry types + "＋ Custom…" for your own category. */
 function recordAsField(r) {
-  const types = [['Expense', 'Expense'], ['Money given', 'Money given'], ['SIP contribution', 'SIP'], ['Card bill payment', 'Card bill'],
+  const types = [['Expense', 'Expense'], ['Money given', 'Money given'], ['SIP contribution', 'SIP'], ['Investment', 'Investment'], ['Card bill payment', 'Card bill'],
                  ['Repayment paid', 'Loan repayment'], ['Lend', 'Lend']];
   const custom = r.kind === 'Expense' && r.category && !listOf('category').includes(r.category) ? r.category : '';
   return `<label>Record payment as<select name="rkind" data-list="category">${options(types, r.kind || 'Expense')}
@@ -435,6 +441,7 @@ function markPaid(id, date) {
   const preset = { kind, p: r.p, rule: r.id, ruleDue: date, date: date <= today() ? date : today(), note: 'Reminder · due ' + fmtShort(date) };
   if (kind === 'Expense') Object.assign(preset, { item: r.title, category: r.category || 'Bills', who: 'Home' });
   else if (kind === 'Money given') Object.assign(preset, { reason: r.reason });
+  else if (kind === 'Investment') Object.assign(preset, { invest: r.invest, loan: r.loan || r.title });
   else if (kind !== 'Repayment paid') preset.loan = r.loan || r.title;
   entryForm(undefined, preset);
 }

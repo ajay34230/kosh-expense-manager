@@ -120,7 +120,7 @@ function homeScreen() {
     <strong class="num" data-count="${cashBalance()}" data-key="cash">${money(cashBalance())}</strong>
     <div class="metrics">
       <div><small>Spent this month</small><b class="num" data-count="${spent}" data-key="mspent">${money(spent)}</b></div>
-      <div><small>Invested this month</small><b class="num" data-count="${totalOf(mine, 'SIP contribution')}" data-key="minv"></b></div>
+      <div><small>Invested this month</small><b class="num" data-count="${sum(mine.filter(isInvest), e => e.p)}" data-key="minv"></b></div>
     </div>
   </section>
 
@@ -247,9 +247,9 @@ function plannerScreen() {
   return `<h1>Planner</h1>
     ${Device && !Device.alertsEnabled() ? `<div class="card" style="border-color:var(--warn)"><b>Notifications are off</b>
       <p>Turn on Kosh notifications in Android settings to get alerts outside the app.</p></div>` : ''}
-    <div class="actions" style="margin-top:0"><button class="btn primary" data-action="new-rule">${icon('plus')} Reminder</button>
-      <button class="btn" data-action="new-sip">${icon('growth')} SIP</button>
-      <button class="btn" data-action="new-card">${icon('card')} Card bill</button></div>
+    <div class="add-grid stagger">${ADD_TILES.map(([key, ic, label, sub]) => `<button type="button" class="add-tile t-${key}"
+        data-action="${key === 'card' ? 'new-card' : 'new-rule'}" data-preset="${key}"><span class="glow"></span>
+        <span class="tile">${icon(ic)}</span><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
     <div class="stagger" style="margin-top:6px">${rules.map(r => {
       const next = upcoming(r, today(), 1)[0], late = recentUnpaid(r), last = lastDue(r);
       let progress = '';
@@ -267,7 +267,7 @@ function plannerScreen() {
             <button class="btn sm primary" data-action="mark-paid" data-id="${r.id}" data-date="${late}">Mark paid</button></div>`
           : next && next <= addDays(today(), 7) ? `<div class="actions"><button class="btn sm primary" data-action="mark-paid" data-id="${r.id}" data-date="${next}">Mark ${fmtShort(next)} paid</button></div>` : ''}
         ${progress}
-        ${r.kind === 'SIP contribution' ? `<small>Invested so far: <b class="num">${money(sum(db.entries.filter(e => e.kind === 'SIP contribution' && e.loan === (r.loan || r.title)), e => e.p))}</b></small>` : ''}
+        ${isInvest(r) ? `<small>Invested so far: <b class="num">${money(sum(db.entries.filter(e => isInvest(e) && e.loan === (r.loan || r.title)), e => e.p))}</b></small>` : ''}
       </article>`; }).join('')}</div>
     ${rules.length ? '' : emptyState('bell', 'No reminders yet', 'Choose the first due date and how often it repeats. Kosh reminds you before each one.')}`;
 }
@@ -283,7 +283,7 @@ function moreScreen() {
     ['To receive', totalOf(asof, 'Lend') - totalOf(asof, 'Repayment received'), 'arrowIn', 'in'],
     ['You owe', totalOf(asof, 'Borrow') - totalOf(asof, 'Repayment paid'), 'hand', 'loan'],
     ['Card dues', totalOf(asof, 'Card purchase') - totalOf(asof, 'Card bill payment'), 'card', 'out'],
-    ['SIP invested', totalOf(asof, 'SIP contribution'), 'growth', 'invest'],
+    ['Invested', sum(asof.filter(isInvest), e => e.p), 'growth', 'invest'],
   ];
   const nBudgets = Object.keys(db.budgets).length;
   return `<h1>Settings</h1>
@@ -340,5 +340,17 @@ function splitByPerson(xs) {
     return ps.map((who, i) => ({ who, p: Math.floor(e.p / n) + (i < e.p % n ? 1 : 0) }));
   });
 }
+
+/* Planner "add" tiles → reminder presets (ruleForm reads these) */
+const ADD_TILES = [['bill', 'bell', 'Bill', 'Rent, power, phone'], ['emi', 'hand', 'Loan EMI', 'Home, car, personal'],
+  ['sip', 'growth', 'SIP', 'Monthly mutual fund'], ['invest', 'piggy', 'Investment', 'FD, RD, PPF, gold…'],
+  ['card', 'card', 'Card bill', 'Statement & dues'], ['custom', 'sparkle', 'Custom', 'Anything else']];
+const PRESETS = {
+  bill: { kind: 'Expense', category: 'Bills', heading: 'New bill', label: 'Bill name', ph: 'Electricity, rent, Wi-Fi…' },
+  emi: { kind: 'Expense', category: 'Loan EMI', count: 12, heading: 'New loan EMI', label: 'Loan name', ph: 'Home loan, car loan…' },
+  sip: { kind: 'SIP contribution' },
+  invest: { kind: 'Investment', heading: 'New investment', label: 'Investment name', ph: 'SBI RD, PPF, gold scheme…' },
+  custom: {},
+};
 
 const SCREENS = { Home: homeScreen, Ledger: ledgerScreen, Analysis: analysisScreen, Planner: plannerScreen, More: moreScreen };
