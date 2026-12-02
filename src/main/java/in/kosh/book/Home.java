@@ -35,6 +35,7 @@ public class Home extends Activity {
     private static final int MAX_BACKUP_BYTES = 8_000_000;
 
     private WebView web;
+    private Cloud cloud;
     private String pendingExport = "";
 
     @Override
@@ -58,6 +59,7 @@ public class Home extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; } // no navigation away
         });
+        cloud = new Cloud(this);
         web.addJavascriptInterface(new Bridge(), "Device");
         web.loadUrl("file:///android_asset/index.html");
 
@@ -129,6 +131,17 @@ public class Home extends Activity {
             });
         }
 
+        /** Google Drive backups. Answer arrives as cloudResult(id, ok, payload) in JS. */
+        @JavascriptInterface public void cloud(String op, String arg, String id) {
+            runOnUiThread(() -> cloud.call(op, arg, (ok, payload) -> runOnUiThread(() ->
+                web.evaluateJavascript("cloudResult(" + JSONObject.quote(id) + "," + ok + "," + payload + ")", null))));
+        }
+
+        /** Signed-in Google email, or "" when not connected. */
+        @JavascriptInterface public String cloudAccount() {
+            return cloud.account();
+        }
+
         @JavascriptInterface public void printPage() {
             runOnUiThread(() -> getSystemService(PrintManager.class)
                 .print("Kosh report", web.createPrintDocumentAdapter("Kosh report"), null));
@@ -154,6 +167,7 @@ public class Home extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == Cloud.REQ_AUTH) { cloud.onConsent(result, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         try {
             if (request == REQ_EXPORT) {

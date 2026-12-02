@@ -181,3 +181,90 @@ if __name__ == '__main__':
         run(pw, shots='--shots' in sys.argv)
     print('PASS: cash reconciliation, attribution, validation, edit/delete, reminders (monthly/weekly/yearly, skip, '
           'mark paid), budgets, theme, v1 backup upgrade, mobile width, no page errors')
+
+
+# ---------------------------------------------------------------------------
+# Google Drive backups, against a fake Android bridge + fake Drive.
+# ---------------------------------------------------------------------------
+FAKE_DEVICE = """
+(() => {
+  const drive = []; let email = '';
+  const reply = (id, ok, v) => setTimeout(() => cloudResult(id, ok, v), 30);
+  window.__drive = drive;
+  window.Device = {
+    read: () => localStorage.getItem('kosh') || '',
+    save: s => { localStorage.setItem('kosh', s); return true; },
+    alertsEnabled: () => true, permission() {}, chrome() {}, isNight: () => false,
+    cloudAccount: () => email,
+    cloud(op, arg, id) {
+      if (op === 'signin') { email = 'ajay@example.com'; return reply(id, true, { email }); }
+      if (op === 'signout') { email = ''; return reply(id, true, {}); }
+      if (op === 'list') return reply(id, true, [...drive].reverse());
+      if (op === 'backup') {
+        const a = JSON.parse(arg);
+        drive.push({ id: 'f' + drive.length, name: a.name, data: a.data, size: a.data.length,
+                     createdTime: new Date(Date.now() + drive.length * 1000).toISOString(), appProperties: { entries: String(a.entries) } });
+        let removed = 0; while (drive.length > a.keep) { drive.shift(); removed++; }
+        return reply(id, true, { id: 'x', removed });
+      }
+      if (op === 'download') return reply(id, true, drive.find(f => f.id === arg).data);
+      if (op === 'delete') { for (const x of JSON.parse(arg)) drive.splice(drive.findIndex(f => f.id === x), 1); return reply(id, true, {}); }
+    },
+  };
+})();
+"""
+
+
+def cloud_test(pw):
+    browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+    page = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce').new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(FAKE_DEVICE)
+    page.goto(INDEX)
+    page.wait_for_selector('#splash', state='detached')
+    page.evaluate("commit(b => b.entries.push({id:'1-1', kind:'Income', p:100, date:today()}))")
+    page.click('#nav button[data-value="More"]')
+
+    page.click('[data-action=cloud-signin]')                       # sign in → first backup
+    page.wait_for_function('db.settings.lastBackup > 0')
+    assert 'ajay@example.com' in page.locator('.cloud-card').inner_text()
+
+    page.click('[data-action=keep][data-value="-1"]')              # 15 → 14 … down to 2
+    page.evaluate('commit(b => b.settings.backupKeep = 2); render()')
+    for n in range(3):
+        page.click('[data-action=backup-now]')
+        page.wait_for_function('!cloudState.busy')
+    assert page.evaluate('__drive.length') == 2                   # only newest 2 kept
+
+    page.click('[data-action=backups]')
+    page.wait_for_selector('.backup-row')
+    assert page.locator('.backup-row').count() == 2
+    page.locator('.backup-row .tick span').last.click()           # tick → does NOT restore
+    assert not page.locator('text=Restore this backup?').is_visible()
+    page.click('#deleteBackups')
+    page.click('#form .btn.danger')
+    page.wait_for_function('__drive.length === 1')
+
+    page.evaluate("commit(b => b.entries = [])")                  # restore from Drive
+    page.wait_for_selector('.backup-row')
+    page.locator('.backup-row .title').first.click()
+    page.wait_for_selector('text=Restore this backup?')
+    page.click('#form .btn.danger')
+    page.wait_for_function('db.entries.length === 1')
+    assert page.evaluate('db.settings.backupKeep') == 2           # phone settings survive restore
+
+    page.click('label:has([name=backupEvery][value=daily]) span') # schedule + reminder
+    assert page.evaluate('db.settings.backupEvery') == 'daily'
+    page.evaluate('commit(b => { b.settings.lastBackup = Date.now() - 2*864e5; b.settings.backupFrom = 0; })')
+    assert page.evaluate('backupOverdue()')
+    page.evaluate('autoBackup()')
+    page.wait_for_function('!backupOverdue()')
+    assert not errors, errors
+    browser.close()
+    print('PASS: Google sign-in, backup now, keep-newest pruning, list, tick-to-delete, restore, auto backup')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        cloud_test(pw)

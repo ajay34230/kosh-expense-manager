@@ -226,8 +226,11 @@ function moreScreen() {
       <span class="grow"><b>${Object.keys(db.budgets).length || 'No'} category limit${Object.keys(db.budgets).length === 1 ? '' : 's'}</b><br><small>Monthly spending limits</small></span>
       <button class="btn sm" data-action="budgets">Manage</button></div>
 
-    <h2>Backup & restore</h2>
-    <div class="card"><p>Save a private copy of all entries, reminders and budgets. Backup files are readable, so keep them somewhere safe.</p>
+    <h2>Google Drive backup</h2>
+    ${cloudCard()}
+
+    <h2>Backup file</h2>
+    <div class="card"><p>Save or restore a backup file on this phone. Backup files are readable, so keep them somewhere safe.</p>
       <div class="actions"><button class="btn" data-action="backup">${icon('download')} Save backup</button>
         <button class="btn" data-action="restore">${icon('upload')} Restore</button></div></div>
 

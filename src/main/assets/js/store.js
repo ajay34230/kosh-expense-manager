@@ -13,7 +13,9 @@
                  lead, time, skip: [dates], paid: [dates],
                  kind?, p?, category?, loan? }],
      budgets: { [category]: paise per month },
-     settings:{ theme: 'auto'|'light'|'dark' }
+     settings:{ theme: 'auto'|'light'|'dark',
+                backupEvery: 'off'|'daily'|'weekly', backupKeep: number,
+                lastBackup / backupFrom: epoch ms }   (Bell.java reads these)
    }
    Version-1 backups (from Kosh 0.1) are upgraded automatically.
    ========================================================================== */
@@ -45,13 +47,13 @@ const MONEY_IN = ['Income', 'Opening cash', 'Borrow', 'Repayment received'];
 /** Effect of one entry on the cash balance (card purchases don't touch cash). */
 const cashEffect = e => MONEY_IN.includes(e.kind) ? e.p : e.kind === 'Card purchase' ? 0 : -e.p;
 
-const emptyBook = () => ({ v: 2, entries: [], rules: [], budgets: {}, settings: { theme: 'auto' } });
+const emptyBook = () => upgrade({ v: 2, entries: [], rules: [] });
 
 /** Bring any saved book (v1 or v2) up to the current shape. */
 function upgrade(b) {
   b.v = 2;
   b.budgets = b.budgets && typeof b.budgets === 'object' ? b.budgets : {};
-  b.settings = { theme: 'auto', ...(b.settings || {}) };
+  b.settings = { theme: 'auto', backupEvery: 'off', backupKeep: 15, lastBackup: 0, backupFrom: 0, ...(b.settings || {}) };
   for (const r of b.rules) { r.every = r.every || 'month'; r.paid = r.paid || []; r.skip = r.skip || []; }
   return b;
 }

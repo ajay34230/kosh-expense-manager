@@ -86,6 +86,7 @@ const ICONS = {
   edit:     'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   shield:   'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   sparkle:  'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+  cloud:    'M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5A3.75 3.75 0 0 1 17.5 18zM12 15v-4M10 13l2-2 2 2',
   piggy:    'M5 11a7 6 0 0 1 12-2h2l1 3-2 1v3l-2 1v2h-3v-2H9v2H6v-3a6 6 0 0 1-1-5zM14 9h.01M3 10c0 1 1 2 2 2',
 };
 const icon = (name, cls = '') => '<svg class="i ' + cls + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';

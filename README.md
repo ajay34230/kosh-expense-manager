@@ -10,6 +10,7 @@ Kosh is an offline expense manager for a family. You can record what you spend a
 | **Ledger** | Every entry grouped by day, filters (Spending · Income · Loans · Cards · SIP), search, period stepper. Tap an entry to **edit or delete** it |
 | **Analysis** | Spending for any day, week, month, quarter, half year, year, financial year or all time, compared with the previous period. Category split chart, budget rings, rankings by person, shop, platform, food occasion, food type and channel. Save as PDF or CSV |
 | **Planner** | **Weekly, monthly or yearly** reminders that run until removed, for a number of payments, or until a date. You can skip or restore single dates, use **Mark paid** to record the payment, and see progress through instalments |
+| **Google Drive backup** | Free backups to a private Kosh folder in your own Google Drive. **Back up now**, automatic **daily or weekly** backup with a **reminder** notification if it's missed, a **list of backups** (tap to restore, tick several to delete), and **keeps the newest 15** by default (change it with − / +) |
 | **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light or Dark theme**, and backup and restore |
 
 Entry types: Expense, Card purchase, Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
@@ -39,6 +40,7 @@ src/main/
         ├── motion.js    Count-up, ripple, sheet open/close, toast, splash
         ├── charts.js    Split bar, ranked bars, budget rings, empty states
         ├── forms.js     Entry, reminder, budget and restore sheets
+        ├── cloud.js     Google Drive backup card, backups list, auto backup
         ├── screens.js   One function per tab
         └── app.js       Start-up, render, theme, tap routing (ACTIONS table)
 ```
@@ -53,10 +55,18 @@ src/main/
 ## Data
 Records are stored in app-private preferences as JSON (`v: 2`). Backups made with Kosh 0.1 (`v: 1`) are upgraded when you restore them. Amounts are stored in paise (whole numbers). Backup files are not encrypted, so keep them somewhere private.
 
+## Google Drive setup (one time, free)
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project, for example "Kosh".
+2. Under **APIs & Services → Library**, turn on the **Google Drive API**.
+3. Under **Google Auth Platform**, set up the app: choose External, add your email as a **Test user**, and add the scope `.../auth/drive.appdata`.
+4. Under **Clients**, create an **Android** client with package name `in.kosh.book` and SHA-1 `73:C6:3A:09:04:17:14:18:54:E7:5A:93:04:CB:A3:4B:44:96:4B:75`. That fingerprint belongs to `keys/debug.keystore`, which every build uses.
+
+You don't need to put a client ID or secret in the code. Google matches the app by package name and SHA-1. While the app is in "Testing", only the test users you add can sign in.
+
 ## Build
 - **GitHub Actions:** every push runs the smoke test and builds a debug APK. You can download it from the run's **Artifacts** section (`Kosh-debug-apk`).
 - **Locally:** use Android SDK 35, JDK 17 and Gradle 8.9, then run `gradle assembleDebug`. Use your own signing key for release builds.
 - **Test:** run `python3 checks/smoke.py`, which needs Playwright and Chrome. Add `--shots` to save phone-size screenshots to `checks/shots/`.
 
 ## Not done yet
-Multi-account ledger, statement reconciliation, receipt photos, Hindi screens, encrypted backups, and testing on real devices. Don't treat Kosh as the only copy of your financial records.
+Multi-account ledger, statement reconciliation, receipt photos, Hindi screens, encrypting backups with your own password, a separate release key for the Play Store, and testing on real devices. Don't treat Kosh as the only copy of your financial records.

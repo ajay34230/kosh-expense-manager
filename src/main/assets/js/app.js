@@ -99,9 +99,17 @@ const ACTIONS = {
   'csv':            () => exportCsv(),
   'backup':         () => fileOut('Kosh-backup-' + today() + '.json', JSON.stringify(db)),
   'restore':        () => pickBackup(),
+  'cloud-signin':   () => cloudSignIn(),
+  'cloud-signout':  () => cloudSignOut(),
+  'backup-now':     () => backupNow(),
+  'backups':        () => backupsSheet(),
+  'restore-cloud':  el => restoreCloud(el.dataset.id),
+  'delete-backups': () => deleteBackups(),
+  'keep':           el => changeKeep(Number(el.dataset.value)),
 };
 
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-stop]')) return; // e.g. a checkbox inside a tappable row
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const run = ACTIONS[el.dataset.action];
@@ -126,15 +134,19 @@ function back() {
   return false;
 }
 
-/** Show a banner when a reminder's alert day is today. */
+/** Show a banner when a reminder's alert day is today (or a backup is overdue). */
 function showDueAlert() {
+  if (backupOverdue() && !cloudAccount()) return banner('upload', 'Time to back up', 'Your data is only on this phone', () => go('More'));
   const hit = db.rules.map(r => ({ r, d: upcoming(r, today(), 15).find(d => alertDay(d, r.lead) === today()) })).find(x => x.d);
-  if (!hit) return;
+  if (hit) banner('bell', hit.r.title, 'Due ' + relDay(hit.d).toLowerCase() + (hit.r.p ? ' · ' + money(hit.r.p) : ''), () => manageRule(hit.r.id));
+}
+
+function banner(iconName, title, text, onTap) {
   const b = document.createElement('button');
   b.className = 'due-alert';
-  b.innerHTML = `${icon('bell')}<span class="grow">${esc(hit.r.title)}<br><small>Due ${relDay(hit.d).toLowerCase()}${hit.r.p ? ' · ' + money(hit.r.p) : ''}</small></span>`;
+  b.innerHTML = `${icon(iconName)}<span class="grow">${esc(title)}<br><small>${esc(text)}</small></span>`;
   const dismiss = () => { b.classList.add('gone'); setTimeout(() => b.remove(), 300); };
-  b.onclick = () => { dismiss(); manageRule(hit.r.id); };
+  b.onclick = () => { dismiss(); onTap(); };
   document.body.appendChild(b);
   setTimeout(dismiss, 7000);
 }
@@ -144,3 +156,4 @@ applyTheme(false);
 render();
 hideSplash();
 setTimeout(showDueAlert, 1200);
+setTimeout(autoBackup, 2000);

@@ -336,5 +336,9 @@ function restoreData(text) {
   let b;
   try { b = validateBook(JSON.parse(text)); } catch { return toast('This backup file is not valid.', 'error'); }
   confirmSheet('Restore this backup?', `This replaces everything in Kosh with ${b.entries.length} entries and ${b.rules.length} reminders.`,
-    'Replace and restore', () => finish(n => { Object.keys(n).forEach(k => delete n[k]); Object.assign(n, b); }, 'Backup restored'));
+    'Replace and restore', () => finish(n => {
+      const keep = n.settings; // theme and backup settings belong to this phone, not the backup
+      Object.keys(n).forEach(k => delete n[k]);
+      Object.assign(n, b, { settings: keep });
+    }, 'Backup restored'));
 }

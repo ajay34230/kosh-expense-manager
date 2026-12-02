@@ -86,10 +86,11 @@ public class Bell extends BroadcastReceiver {
         long next = Long.MAX_VALUE;
 
         try {
-            JSONArray rules = new JSONObject(prefs(c).getString("state", "{}")).optJSONArray("rules");
-            if (rules == null) return;
+            JSONObject state = new JSONObject(prefs(c).getString("state", "{}"));
+            next = Math.min(next, backupReminder(c, state.optJSONObject("settings"), now, deliver));
+            JSONArray rules = state.optJSONArray("rules");
 
-            for (int k = 0; k < rules.length(); k++) {
+            for (int k = 0; rules != null && k < rules.length(); k++) {
                 JSONObject r = rules.getJSONObject(k);
                 LocalDate first = LocalDate.parse(r.getString("date"));
                 String every = r.optString("every", "month");
@@ -110,7 +111,7 @@ public class Bell extends BroadcastReceiver {
 
                     String key = r.getString("id") + "." + i;
                     if (deliver && now - at < ONE_DAY_MS && !prefs(c).getBoolean(key, false) && canNotify(c)) {
-                        notifyDue(c, key);
+                        notifyUser(c, key, "Kosh • Payment reminder", "Open your planner for the payment details.");
                         prefs(c).edit().putBoolean(key, true).apply();
                     }
                 }
@@ -126,15 +127,36 @@ public class Bell extends BroadcastReceiver {
             || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * "Time to back up" reminder. settings.backupEvery is off/daily/weekly;
+     * lastBackup and backupFrom are epoch milliseconds. Repeats once a day
+     * while a backup is overdue. Returns the time of the next check.
+     */
+    private static long backupReminder(Context c, JSONObject settings, long now, boolean deliver) {
+        if (settings == null) return Long.MAX_VALUE;
+        String every = settings.optString("backupEvery", "off");
+        if ("off".equals(every)) return Long.MAX_VALUE;
+        long gap = "daily".equals(every) ? ONE_DAY_MS : 7 * ONE_DAY_MS;
+        long due = Math.max(settings.optLong("lastBackup"), settings.optLong("backupFrom")) + gap;
+        if (due > now) return due;
+        long day = (now - due) / ONE_DAY_MS;
+        String key = "backup." + due + "." + day;
+        if (deliver && !prefs(c).getBoolean(key, false) && canNotify(c)) {
+            notifyUser(c, key, "Kosh • Time to back up", "Open Kosh to save a backup to Google Drive.");
+            prefs(c).edit().putBoolean(key, true).apply();
+        }
+        return due + (day + 1) * ONE_DAY_MS;
+    }
+
     /** Privacy-preserving notification: no amounts or names on the lock screen. */
-    private static void notifyDue(Context c, String key) {
+    private static void notifyUser(Context c, String key, String title, String text) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Payment reminders", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, Home.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Kosh • Payment reminder")
-            .setContentText("Open your planner for the payment details.")
+            .setContentTitle(title)
+            .setContentText(text)
             .setColor(0xff16594b)
             .setContentIntent(open)
             .setAutoCancel(true)
