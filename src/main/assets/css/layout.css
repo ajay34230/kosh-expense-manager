@@ -262,6 +262,34 @@ body:not([data-tab="Home"]):not([data-tab="Ledger"]) .fab { transform: scale(0) 
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
 
+/* Filter bar (Ledger + Analysis) */
+.filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 6px; padding: 2px 18px 6px; }
+.filters::-webkit-scrollbar { display: none; }
+.fpill { flex: none; width: auto; min-height: 36px; margin: 0; padding: 7px 30px 7px 12px; border-radius: 99px; font-size: 13px; font-weight: 650;
+  border: 1.5px solid var(--line); background-color: var(--surface); color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+label.fpill { position: relative; padding-right: 14px; cursor: pointer; }
+label.fpill svg { width: 16px; height: 16px; }
+label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; margin: 0; padding: 0; cursor: pointer; }
+.fpill.on { border-color: var(--brand); background-color: var(--brand-soft); color: var(--ink); }
+.fpill.clear { padding-right: 14px; cursor: pointer; color: var(--danger); border-style: dashed; background: transparent; }
+.fpill.clear svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.date-head { cursor: pointer; }
+.date-head .head-i { width: 13px; height: 13px; vertical-align: -2px; opacity: .6; }
+
+/* People picker */
+.people { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pchip { margin: 0; position: relative; font-size: 13px; }
+.pchip input { position: absolute; opacity: 0; pointer-events: none; }
+.pchip span, .pchip.add { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 99px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--dim); font-weight: 650; }
+.pchip .tick-i { width: 0; height: 15px; stroke-width: 3; transition: width var(--t-fast) var(--ease-out); }
+.pchip input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.pchip input:checked + span .tick-i { width: 15px; }
+.pchip .x { font-style: normal; margin-left: 4px; opacity: .55; font-size: 16px; line-height: 1; padding: 0 2px; }
+.pchip.add { border-style: dashed; color: var(--brand); background: transparent; font: inherit; font-weight: 650; font-size: 13px; }
+.pchip.add svg { width: 15px; height: 15px; stroke-width: 2.6; }
+.person-input { width: 160px; min-height: 38px; margin: 0; border-radius: 99px; padding: 6px 14px; }
+
 /* Google Drive backup card */
 .cloud-head { display: flex; gap: 12px; align-items: center; }
 .cloud-icon { background: linear-gradient(135deg, var(--brand-soft), var(--gold-soft)); color: var(--brand); }

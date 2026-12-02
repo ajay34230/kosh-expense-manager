@@ -53,7 +53,7 @@ const emptyBook = () => upgrade({ v: 2, entries: [], rules: [] });
 function upgrade(b) {
   b.v = 2;
   b.budgets = b.budgets && typeof b.budgets === 'object' ? b.budgets : {};
-  b.settings = { theme: 'auto', backupEvery: 'off', backupKeep: 15, lastBackup: 0, backupFrom: 0, ...(b.settings || {}) };
+  b.settings = { theme: 'auto', backupEvery: 'off', backupKeep: 15, lastBackup: 0, backupFrom: 0, people: [], ...(b.settings || {}) };
   for (const r of b.rules) { r.every = r.every || 'month'; r.paid = r.paid || []; r.skip = r.skip || []; }
   return b;
 }

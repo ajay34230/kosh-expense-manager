@@ -53,6 +53,12 @@ dialog#sheet.closing::backdrop { animation: fade .26s ease reverse both; }
 .shake { animation: shake .4s var(--ease-out); }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
+/* People chips: bounce when ticked, shrink away when removed */
+.pchip input:checked + span { animation: chip-pop .35s var(--ease-spring); }
+@keyframes chip-pop { 40% { transform: scale(1.1); } }
+.leaving-chip { animation: leave-chip .25s var(--ease-in-out) forwards; }
+@keyframes leave-chip { to { transform: scale(.4); opacity: 0; } }
+
 /* Press feedback & ripple */
 .btn, .fab, .quick button, .chip, .icon-btn, .row, nav#nav button, .stepper button {
   transition: transform var(--t-fast) var(--ease-out), background-color var(--t-fast), color var(--t-med); }

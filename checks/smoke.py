@@ -30,7 +30,7 @@ def run(pw, shots=False):
 
     def sheet_closed():
         try: page.wait_for_selector("#sheet", state="hidden", timeout=3000)
-        except Exception: print("TOAST:", page.locator("#toast").inner_text()); raise
+        except Exception: print("TOAST:", page.locator("#toast").inner_text(), page.evaluate("[...document.querySelectorAll('#form :invalid')].map(e=>e.name)"), page.evaluate("db.entries.length")); raise
 
     def fill(fields):
         for k, v in fields.items():
@@ -38,6 +38,12 @@ def run(pw, shots=False):
             kind = el.evaluate('e => e.tagName + ":" + e.type')
             if kind.startswith('SELECT'):
                 el.select_option(v)
+            elif kind.endswith('checkbox'):  # people chips: tick each listed name
+                for name in v.split(', '):
+                    if name not in page.evaluate('PEOPLE') and not page.locator(f'#form [name="{k}"][value="{name}"]').count():
+                        page.click('#addPerson'); page.fill('.person-input', name); page.keyboard.press('Enter')
+                    else:
+                        page.click(f'#form label:has([name="{k}"][value="{name}"]) span')
             elif kind.endswith('radio'):  # tap the visible label, like a person would
                 page.click(f'#form label:has([name="{k}"][value="{v}"]) span')
             else:
@@ -45,7 +51,7 @@ def run(pw, shots=False):
 
     def add(kind, amount, **fields):
         page.click('.fab'); settle()
-        page.click(f'#form label:has([name=kind][value="{kind}"]) span')
+        page.click(f'#form label:has([name=kind][value="{kind}"]) span'); settle()
         page.fill('#form [name=amount]', str(amount))
         # channel/who/category first so the follow-up fields appear before we fill them
         order = sorted(fields.items(), key=lambda kv: kv[0] not in ('channel', 'who', 'category'))
@@ -59,7 +65,7 @@ def run(pw, shots=False):
     # --- money entries & cash reconciliation ------------------------------
     add('Opening cash', 20000)
     add('Card purchase', 2000, item='Family dinner', shop='Jaipur Kitchen', channel='Online order', platform='Swiggy',
-        who='Wife', category='Food', food='Ordered delivery', fast='Fast food', loan='Daily card')
+        who='Home, Wife, Mother, Nani', category='Food', food='Ordered delivery', fast='Fast food', loan='Daily card')
     add('Card bill payment', 2000, loan='Daily card')
     add('Lend', 5000, loan='Ravi')
     add('Repayment received', 2000)
@@ -74,6 +80,26 @@ def run(pw, shots=False):
     text = page.locator('main').inner_text()
     for word in ('Jaipur Kitchen', 'Swiggy', 'Wife', 'Fast food', 'Ordered delivery', 'Food'):
         assert word in text, word
+
+    # --- several people per entry; amount split evenly in Analysis ---------
+    e = page.evaluate("db.entries.find(e => e.item === 'Family dinner')")
+    assert e['who'] == 'Wife, Mother, Nani', e['who']            # Home was un-ticked
+    assert 'Nani' in page.evaluate('db.settings.people')
+    assert page.evaluate("splitByPerson([{who:'Wife, Mother, Nani', p:200000}]).map(x=>x.p)") == [66667, 66667, 66666]
+
+    # --- filters: person, category, picked date ------------------------------
+    tab('Ledger')
+    page.select_option('[data-filter=person]', 'Nani')
+    assert page.locator('#results .row').count() == 1 and 'Family dinner' in page.locator('#results').inner_text()
+    assert page.evaluate("spendTotal(periodEntries())") == 66666      # Nani is third in the split: ₹666.66
+    tab('Analysis')                                                   # filter carries over
+    assert page.locator('.hero').inner_text().startswith('NANI')
+    page.click('[data-action=clear-filters]')
+    tab('Ledger')
+    page.evaluate("ui.period='Day'; ui.anchor=addDays(today(),-1); render()")   # a day with no entries
+    assert 'No matching entries' in page.locator('#results').inner_text()
+    page.click('[data-action=clear-filters]')
+    assert page.evaluate('ui.period') == 'Month' and page.locator('#results .row').count() == 6
 
     # --- over-payment is refused ------------------------------------------
     tab('Ledger')  # the + button only shows on Home and Ledger

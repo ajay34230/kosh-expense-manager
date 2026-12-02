@@ -31,7 +31,7 @@ function render() {
 }
 
 function go(tab) {
-  if (tab !== ui.tab) { ui.search = ''; ui.category = ''; ui.show = 'All'; }
+  if (tab !== ui.tab) ui.search = ''; // filters stay on between Ledger and Analysis
   ui.tab = tab;
   render();
   scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -94,8 +94,9 @@ const ACTIONS = {
   'period':         el => { ui.period = el.dataset.value; ui.anchor = today(); render(); },
   'step':           el => { ui.anchor = shiftAnchor(ui.anchor, ui.period, Number(el.dataset.value)); render(); },
   'show':           el => { ui.show = el.dataset.value; render(); },
-  'filter-category':el => { ui.category = el.dataset.value; ui.show = 'Spending'; go('Ledger'); },
-  'clear-category': () => { ui.category = ''; render(); },
+  'filter-category':el => { ui.category = el.dataset.value; go('Ledger'); },
+  'clear-filters':  () => { FILTERS.forEach(([k]) => { ui[k] = ''; }); if (ui.period === 'Day') { ui.period = 'Month'; ui.anchor = today(); } render(); },
+  'day':            el => { ui.period = 'Day'; ui.anchor = el.dataset.value; render(); scrollTo({ top: 0 }); },
   'print':          () => Device ? Device.printPage() : print(),
   'csv':            () => exportCsv(),
   'backup':         () => fileOut('Kosh-backup-' + today() + '.json', JSON.stringify(db)),
@@ -110,11 +111,18 @@ const ACTIONS = {
 };
 
 document.addEventListener('click', e => {
+  if (e.target.id === 'pickDate') { try { e.target.showPicker(); } catch { /* older WebView opens it natively */ } return; }
   if (e.target.closest('[data-stop]')) return; // e.g. a checkbox inside a tappable row
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const run = ACTIONS[el.dataset.action];
   if (run) { e.preventDefault(); run(el); }
+});
+
+// Filter bar: date picker and person/category/shop/platform dropdowns.
+document.addEventListener('change', e => {
+  if (e.target.id === 'pickDate' && e.target.value) { ui.period = 'Day'; ui.anchor = e.target.value; render(); }
+  else if (e.target.dataset.filter) { ui[e.target.dataset.filter] = e.target.value; render(); }
 });
 
 // Theme switch lives in a normal radio group on the More screen.

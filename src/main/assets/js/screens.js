@@ -5,7 +5,8 @@
    ========================================================================== */
 
 /** UI state that is not saved (which tab, which period, search text…). */
-const ui = { tab: 'Home', period: 'Month', anchor: today(), search: '', show: 'All', category: '' };
+const ui = { tab: 'Home', period: 'Month', anchor: today(), search: '', show: 'All',
+             person: '', category: '', shop: '', platform: '' }; // filters shared by Ledger + Analysis
 
 const TABS = [['Home', 'home'], ['Ledger', 'ledger'], ['Analysis', 'chart'], ['Planner', 'calendar'], ['More', 'more']];
 
@@ -32,7 +33,41 @@ function periodControls() {
       <button type="button" aria-label="Next" data-action="step" data-value="1" ${atEnd ? 'disabled' : ''}>${icon('right')}</button></div>`}`;
 }
 
-const periodEntries = () => byNewest(db.entries.filter(e => inPeriod(e.date, ui.period, ui.anchor)));
+/* ---- Filters (date, person, category, shop, platform) ---------------------- */
+const FILTERS = [['person', 'All people'], ['category', 'All categories'], ['shop', 'All shops'], ['platform', 'All platforms']];
+const filtersOn = () => FILTERS.some(([k]) => ui[k]);
+
+/** Does an entry pass the active filters? Person/category/shop/platform only apply to spending. */
+function matchFilters(e) {
+  if (!filtersOn()) return true;
+  if (!isSpend(e)) return false;
+  return (!ui.person || peopleOf(e).includes(ui.person))
+    && (!ui.category || (e.category || 'Other') === ui.category)
+    && (!ui.shop || e.shop === ui.shop)
+    && (!ui.platform || e.platform === ui.platform);
+}
+
+/** Spending total; with a person selected, shared entries count only their share. */
+const spendTotal = xs => ui.person
+  ? sum(splitByPerson(xs.filter(isSpend)).filter(x => x.who === ui.person), x => x.p)
+  : sum(xs.filter(isSpend), e => e.p);
+
+function filterBar() {
+  const spend = db.entries.filter(isSpend);
+  const values = { person: allPeople(), category: CATEGORIES,
+    shop: [...new Set(spend.map(e => e.shop).filter(Boolean))].sort(),
+    platform: [...new Set(spend.map(e => e.platform).filter(Boolean))].sort() };
+  return `<div class="filters">
+      <label class="fpill ${ui.period === 'Day' ? 'on' : ''}">${icon('calendar')}<span>${ui.period === 'Day' ? fmtShort(ui.anchor) : 'Pick date'}</span>
+        <input type="date" id="pickDate" value="${ui.anchor}" max="${today()}" aria-label="Pick a date"></label>
+      ${FILTERS.filter(([k]) => values[k].length || ui[k]).map(([k, all]) => `<select class="fpill ${ui[k] ? 'on' : ''}" data-filter="${k}" aria-label="${all}">
+          <option value="">${all}</option>${options(values[k], ui[k])}</select>`).join('')}
+      ${filtersOn() || ui.period === 'Day' ? `<button type="button" class="fpill clear" data-action="clear-filters">${icon('close')}Clear</button>` : ''}
+    </div>
+    ${ui.person ? `<p class="muted">Shared expenses count ${esc(ui.person)}’s equal share in totals.</p>` : ''}`;
+}
+
+const periodEntries = () => byNewest(db.entries.filter(e => inPeriod(e.date, ui.period, ui.anchor) && matchFilters(e)));
 
 /* ---- Home ---------------------------------------------------------------- */
 function homeScreen() {
@@ -98,9 +133,10 @@ const SHOW = {
 function ledgerScreen() {
   return `<h1>Ledger</h1>
     ${periodControls()}
+    ${filterBar()}
     <div class="search">${icon('search')}<input id="search" type="search" placeholder="Search people, items, shops…" value="${esc(ui.search)}" autocomplete="off"></div>
     <div class="chips">${Object.keys(SHOW).map(k => `<button type="button" class="chip ${k === ui.show ? 'on' : ''}" data-action="show" data-value="${k}">${k}</button>`).join('')}
-      ${ui.category ? `<button type="button" class="chip on" data-action="clear-category">${esc(ui.category)} ✕</button>` : ''}</div>
+</div>
     <div id="results"></div>`;
 }
 
@@ -108,28 +144,27 @@ function ledgerScreen() {
 function ledgerResults() {
   const q = ui.search.toLowerCase().trim();
   const xs = periodEntries().filter(SHOW[ui.show])
-    .filter(e => !ui.category || isSpend(e) && (e.category || 'Other') === ui.category)
     .filter(e => !q || Object.values(e).join(' ').toLowerCase().includes(q));
   const box = $('#results');
   if (!box) return;
   if (!xs.length) { box.innerHTML = emptyState('search', 'No matching entries', q ? 'Try a different word or period.' : 'Nothing recorded in this period.'); return; }
-  const inflow = sum(xs.filter(e => cashEffect(e) > 0), e => e.p), out = sum(xs.filter(isSpend), e => e.p);
+  const inflow = sum(xs.filter(e => cashEffect(e) > 0), e => e.p), out = spendTotal(xs);
   const days = new Map();
   for (const e of xs) (days.get(e.date) || days.set(e.date, []).get(e.date)).push(e);
   box.innerHTML = `<div class="stats stagger"><div class="stat"><small>Money in</small><b class="num amt in">${money(inflow)}</b></div>
       <div class="stat"><small>Spent</small><b class="num">${money(out)}</b></div></div>`
-    + [...days].map(([d, list]) => `<div class="date-head"><span>${relDay(d)}</span><span class="num">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
+    + [...days].map(([d, list]) => `<div class="date-head" data-action="day" data-value="${d}" role="button"><span>${relDay(d)} ${icon('right', 'head-i')}</span><span class="num">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</span></div>
       <div class="list stagger">${list.map(row).join('')}</div>`).join('');
   stagger(box);
 }
 
 /* ---- Analysis ------------------------------------------------------------ */
 function analysisScreen() {
-  const xs = periodEntries(), spend = xs.filter(isSpend), total = sum(spend, e => e.p);
+  const xs = periodEntries(), spend = xs.filter(isSpend), total = spendTotal(spend);
   let compare = '';
   if (ui.period !== 'All time') {
     const prevAnchor = shiftAnchor(ui.anchor, ui.period, -1);
-    const prev = sum(db.entries.filter(e => isSpend(e) && inPeriod(e.date, ui.period, prevAnchor)), e => e.p);
+    const prev = spendTotal(db.entries.filter(e => inPeriod(e.date, ui.period, prevAnchor) && matchFilters(e)));
     if (prev) {
       const change = Math.round(100 * (total - prev) / prev);
       compare = `<span class="pill ${change > 0 ? 'warn' : 'good'}">${change > 0 ? '▲' : '▼'} ${Math.abs(change)}% vs previous</span>`;
@@ -143,7 +178,8 @@ function analysisScreen() {
   return `<h1>Analysis</h1>
     <p class="print-only">${esc(periodLabel(ui.period, ui.anchor))} · generated ${fmtDate(today())}</p>
     ${periodControls()}
-    <section class="hero"><span class="shine"></span><small>SPENT IN ${esc(periodLabel(ui.period, ui.anchor).toUpperCase())}</small>
+    ${filterBar()}
+    <section class="hero"><span class="shine"></span><small>${ui.person ? esc(ui.person.toUpperCase()) + ' · ' : ''}SPENT IN ${esc(periodLabel(ui.period, ui.anchor).toUpperCase())}</small>
       <strong class="num" data-count="${total}" data-key="pspend">${money(total)}</strong>
       <div class="metrics"><div><small>Entries</small><b class="num">${spend.length}</b></div>
         <div><small>Average entry</small><b class="num">${money(spend.length ? Math.round(total / spend.length) : 0)}</b></div></div>
@@ -160,7 +196,8 @@ function analysisScreen() {
             <small>${esc(cat)} · ${used > limit ? money(used - limit) + ' over' : money(limit - used) + ' left'}</small></div></div>`; }).join('')}</div>`
         : '<p>Set monthly limits to see how each category is tracking.</p>'}` : ''}
 
-    <div class="stagger">${dims.map(([title, k]) => `<section class="card"><h3>${title}</h3>${rankBars(spend.filter(e => e[k]), e => e[k])}</section>`).join('')}</div>
+    <div class="stagger">${dims.map(([title, k]) => `<section class="card"><h3>${title}</h3>${
+      k === 'who' ? rankBars(splitByPerson(spend), e => e.who) : rankBars(spend.filter(e => e[k]), e => e[k])}</section>`).join('')}</div>
 
     <div class="actions"><button class="btn" data-action="print">${icon('printer')} Save PDF</button>
       <button class="btn" data-action="csv">${icon('download')} Export CSV</button></div>
@@ -236,6 +273,14 @@ function moreScreen() {
 
     <div class="card flat" style="display:flex;gap:12px;align-items:center;margin-top:22px"><span class="tile">${icon('shield')}</span>
       <small>Kosh keeps everything on this phone. Nothing is uploaded. Version 0.2</small></div>`;
+}
+
+/** An entry for "Wife, Mother" counts half for each (paise split fairly). */
+function splitByPerson(xs) {
+  return xs.flatMap(e => {
+    const ps = peopleOf(e), n = ps.length;
+    return ps.map((who, i) => ({ who, p: Math.floor(e.p / n) + (i < e.p % n ? 1 : 0) }));
+  });
 }
 
 const SCREENS = { Home: homeScreen, Ledger: ledgerScreen, Analysis: analysisScreen, Planner: plannerScreen, More: moreScreen };

@@ -69,7 +69,71 @@ function confirmSheet(title, text, label, onYes) {
    Entry form (add + edit)
    ========================================================================== */
 
-const WHO = ['Home', 'Myself', 'Wife', 'Other'];
+/* ---- People picker ("Bought for") --------------------------------------
+   Several people can be ticked for one entry. Stored as e.who = "Wife, Mother".
+   Custom names are remembered in settings.people. */
+const PEOPLE = ['Home', 'Myself', 'Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'];
+const SEP = ', ';
+const peopleOf = e => (e.who ? e.who.split(SEP) : []);
+
+/** Presets + saved custom names + any name used in past entries. */
+function allPeople(extra = []) {
+  const used = db.entries.flatMap(peopleOf);
+  return [...new Set([...PEOPLE, ...(db.settings.people || []), ...used, ...extra])];
+}
+
+function peoplePicker(selected) {
+  const chip = name => {
+    const custom = !PEOPLE.includes(name);
+    return `<label class="pchip ${custom ? 'custom' : ''}"><input type="checkbox" name="who" value="${esc(name)}" ${selected.includes(name) ? 'checked' : ''}>
+      <span>${icon('check', 'tick-i')}${esc(name)}${custom ? `<i class="x" data-stop data-remove="${esc(name)}" aria-label="Remove ${esc(name)}">×</i>` : ''}</span></label>`;
+  };
+  return `<div class="field">Bought for <small>· tick one or more</small>
+    <div class="people" id="people">${allPeople(selected).map(chip).join('')}
+      <button type="button" class="pchip add" id="addPerson" data-stop>${icon('plus')}Add person</button></div></div>`;
+}
+
+/** Wire the + Add person chip and the × on custom names. */
+function wirePeople(f) {
+  const box = $('#people', f);
+  if (!box) return;
+  $('#addPerson', f).onclick = () => {
+    const input = document.createElement('input');
+    input.className = 'person-input pop-in';
+    input.placeholder = 'Name, e.g. Nani';
+    input.maxLength = 40;
+    $('#addPerson', f).replaceWith(input);
+    input.focus();
+    const done = () => {
+      const name = input.value.trim().replace(/,/g, ' ');
+      const tmp = document.createElement('div');
+      if (name && !$$('[name=who]', box).some(x => x.value.toLowerCase() === name.toLowerCase())) {
+        tmp.innerHTML = peoplePicker([name]);
+        const chip = $$('.pchip', tmp).find(c => $('input', c)?.value === name);
+        chip.classList.add('pop-in');
+        input.before(chip);
+      } else if (name) {
+        const same = $$('[name=who]', box).find(x => x.value.toLowerCase() === name.toLowerCase());
+        same.checked = true;
+      }
+      tmp.innerHTML = peoplePicker([]);
+      input.replaceWith($('#addPerson', tmp));
+      wirePeople(f);
+    };
+    input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } };
+    input.onblur = done;
+  };
+  box.onclick = ev => {
+    const x = ev.target.closest('[data-remove]');
+    if (!x) return;
+    ev.preventDefault();
+    const name = x.dataset.remove;
+    commit(b => { b.settings.people = (b.settings.people || []).filter(p => p !== name); });
+    const chip = x.closest('.pchip');
+    chip.classList.add('leaving-chip');
+    setTimeout(() => chip.remove(), 250);
+  };
+}
 
 /**
  * @param old     existing entry to edit (or undefined to add)
@@ -77,7 +141,6 @@ const WHO = ['Home', 'Myself', 'Wife', 'Other'];
  */
 function entryForm(old, preset = {}) {
   const e = old ? { ...old } : { kind: 'Expense', date: today(), ...preset };
-  if (e.who && !WHO.includes(e.who)) { e.person = e.who; e.who = 'Other'; }
   const linkedRepayments = old && isLoan(old) ? db.entries.filter(x => x.source === old.id) : [];
 
   const kindPicker = `<div class="kind-grid">${KINDS.map(k => `<label><input type="radio" name="kind" value="${esc(k)}"
@@ -104,8 +167,9 @@ function entryForm(old, preset = {}) {
         + field('shop', 'Store, restaurant or seller', 'text', cur.shop || '', 'placeholder="Local market, restaurant name…"')
         + segmented('channel', 'How did you buy it?', ['In store', 'Online order'], cur.channel || 'In store')
         + '<div id="platform"></div>'
-        + '<div class="grid">' + select('who', 'Bought for', WHO, cur.who || 'Home') + select('category', 'Category', CATEGORIES, cur.category || 'Shopping') + '</div>'
-        + '<div id="custom"></div><div id="meal"></div>';
+        + peoplePicker(cur.who ? peopleOf(cur) : old ? [] : ['Home'])
+        + select('category', 'Category', CATEGORIES, cur.category || 'Shopping')
+        + '<div id="meal"></div>';
     }
     if (k === 'Income') s += field('item', 'Source', 'text', cur.item || '', 'placeholder="Salary, freelance, gift…"');
     if (k === 'Card purchase' || k === 'Card bill payment') {
@@ -136,17 +200,15 @@ function entryForm(old, preset = {}) {
     const el = f.elements;
     const platform = () => slot('platform', el.channel?.value === 'Online order'
       ? field('platform', 'Order platform or website', 'text', e.platform || '', 'placeholder="Amazon, Swiggy, store website…"') : '');
-    const person = () => slot('custom', el.who?.value === 'Other' ? field('person', 'Person’s name', 'text', e.person || '', 'required') : '');
     const meal = () => slot('meal', el.category?.value === 'Food'
       ? '<div class="grid">' + select('food', 'Food occasion', ['Dine-in / outside', 'Ordered delivery', 'Takeaway', 'Home cooked'], e.food)
         + select('fast', 'Food type', ['Regular food', 'Fast food', 'Snacks', 'Drinks'], e.fast) + '</div>' : '');
     const card = () => { const info = $('#cardInfo'); if (info) info.textContent = el.loan.value
       ? 'Unpaid on this card: ' + money(cardBalance(el.loan.value.trim(), el.date.value || today(), old?.id)) : 'Pick the card you are paying.'; };
     if (el.channel) [...f.querySelectorAll('[name=channel]')].forEach(r => r.onchange = platform);
-    if (el.who) el.who.onchange = person;
     if (el.category) el.category.onchange = meal;
     if ($('#cardInfo')) { el.loan.oninput = card; card(); }
-    if (el.channel) { platform(); person(); meal(); }
+    if (el.channel) { platform(); meal(); wirePeople(f); }
   }
 
   [...f.querySelectorAll('[name=kind]')].forEach(r => r.onchange = details);
@@ -158,8 +220,9 @@ function entryForm(old, preset = {}) {
 function saveEntry(d, old, f) {
   const e = { ...d, id: old?.id || uid(), t: old?.t || Date.now(), p: Math.round(Number(d.amount) * 100) };
   delete e.amount;
-  if (e.who === 'Other') e.who = (e.person || '').trim();
-  delete e.person;
+  const who = $$('[name=who]:checked', f).map(x => x.value);
+  e.who = who.join(SEP);
+  const newPeople = who.filter(n => !PEOPLE.includes(n));
   for (const k of Object.keys(e)) if (typeof e[k] === 'string') { e[k] = e[k].trim(); if (!e[k]) delete e[k]; }
   if (!isSpend(e)) for (const k of ['shop', 'channel', 'platform', 'who', 'category', 'food', 'fast']) delete e[k];
   if (e.channel !== 'Online order') delete e.platform;
@@ -186,6 +249,7 @@ function saveEntry(d, old, f) {
 
   return finish(b => {
     if (old) b.entries = b.entries.map(x => x.id === old.id ? e : x); else b.entries.push(e);
+    b.settings.people = [...new Set([...(b.settings.people || []), ...newPeople])];
     if (isLoan(e)) b.entries.forEach(x => { if (x.source === e.id) x.loan = e.loan; });
     if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); }
   }, old ? 'Changes saved' : 'Entry saved');
