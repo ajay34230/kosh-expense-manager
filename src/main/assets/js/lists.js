@@ -73,8 +73,8 @@ function listsSheet(key = 'category') {
   const items = listOf(key);
   const count = v => db.entries.filter(e => key === 'people' ? peopleOf(e).includes(v) : e[LISTS[key].field] === v).length;
   sheet('Categories & lists',
-    `<div class="segmented" style="margin-bottom:12px">${Object.entries(LISTS).map(([k, l]) =>
-        `<label><input type="radio" name="listKey" value="${k}" ${k === key ? 'checked' : ''}><span>${l.tab}</span></label>`).join('')}</div>
+    `<div class="chips wrap" style="margin-bottom:12px">${Object.entries(LISTS).map(([k, l]) =>
+        `<label class="chip-radio"><input type="radio" name="listKey" value="${k}" ${k === key ? 'checked' : ''}><span>${l.tab}</span></label>`).join('')}</div>
      <p>${esc(LISTS[key].title)} you can pick in forms. Renaming also updates past entries.</p>
      <div class="list stagger">${items.map(v => `<div class="row" style="cursor:default">
         <span class="grow"><span class="title">${esc(v)}</span><span class="meta">${count(v)} ${count(v) === 1 ? 'entry' : 'entries'}</span></span>

@@ -55,6 +55,9 @@ public class Home extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         web.getSettings().setJavaScriptEnabled(true);
+        // Respect the phone's "Font size" setting, but cap it so very large text can't break layouts.
+        float scale = getResources().getConfiguration().fontScale;
+        web.getSettings().setTextZoom(Math.round(Math.max(85f, Math.min(scale, 1.15f) * 100f)));
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccessFromFileURLs(false);
         web.setWebViewClient(new WebViewClient() {

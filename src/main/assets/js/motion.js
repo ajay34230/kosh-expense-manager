@@ -52,6 +52,19 @@ document.addEventListener('pointerdown', e => {
   setTimeout(() => dot.remove(), 650);
 }, { passive: true });
 
+/** Hide the + button while scrolling down; bring it back on scroll up or near the top/bottom. */
+(() => {
+  let lastY = 0;
+  addEventListener('scroll', () => {
+    const y = scrollY, fab = $('.fab');
+    if (!fab) return;
+    const atEdge = y < 80 || innerHeight + y > document.body.scrollHeight - 40;
+    fab.classList.toggle('away', !atEdge && y > lastY + 4);
+    if (y < lastY - 4 || atEdge) fab.classList.remove('away');
+    lastY = y;
+  }, { passive: true });
+})();
+
 /** Slide the bottom-nav highlight under the active tab. */
 function moveIndicator() {
   const nav = $('#nav'), on = $('#nav button.on'), bar = $('#nav .indicator');

@@ -136,7 +136,7 @@ nav#nav .indicator {
 .btn.block { width: 100%; }
 .btn.sm { padding: 8px 12px; font-size: 13px; border-radius: 11px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.actions .btn { flex: 1; white-space: nowrap; padding-inline: 10px; }
+.actions .btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; text-align: center; line-height: 1.2; } /* text may wrap instead of being cut */
 
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; margin: 0 -18px; padding-inline: 18px; }
 .chips::-webkit-scrollbar { display: none; }
@@ -300,6 +300,7 @@ label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; mar
 .add-tile { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
   padding: 14px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink);
   background: linear-gradient(160deg, var(--surface), var(--surface-2)); box-shadow: var(--shadow-1); }
+.add-tile b { font-size: 14px; overflow-wrap: anywhere; line-height: 1.15; }
 .add-tile small { font-size: 10.5px; color: var(--dim); text-align: center; line-height: 1.2; }
 .add-tile .tile { width: 40px; height: 40px; border-radius: 13px; color: #fff; margin-bottom: 4px; box-shadow: 0 6px 14px rgb(0 0 0 / .15); }
 .t-bill .tile { background: linear-gradient(135deg, #f7a541, #e5642c); }
@@ -347,6 +348,13 @@ label.fpill input { position: absolute; inset: 0; opacity: 0; min-height: 0; mar
 .tick input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); transform: scale(1.08); }
 .skeleton { height: 58px; border-radius: 14px; margin: 8px 0; background: linear-gradient(90deg, var(--surface-2) 30%, var(--line) 50%, var(--surface-2) 70%);
             background-size: 300% 100%; }
+
+/* Floating + button slides away while scrolling down so it never sits on top of what you're reading */
+.fab.away { transform: translateY(150px) scale(.6) !important; }
+/* Themes with a sun / moon in the balance card: keep text clear of it */
+:root:is([data-theme="anime"], [data-theme="fun"]) .hero > small,
+:root:is([data-theme="anime"], [data-theme="fun"]) .hero > strong { display: block; margin-right: 70px; }
+.hero strong { overflow-wrap: anywhere; }
 
 /* 9 · Empty states --------------------------------------------------------- */
 .empty { text-align: center; padding: 26px 18px; }
