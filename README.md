@@ -13,7 +13,7 @@ Kosh is an offline expense manager for a family. You can record what you spend a
 | **Google Drive backup** | Free backups to a private Kosh folder in your own Google Drive. **Back up now**, automatic **daily or weekly** backup with a **reminder** notification if it's missed, a **list of backups** (tap to restore, tick several to delete), and **keeps the newest 15** by default (change it with − / +) |
 | **Settings** | Accounts (loans, cards, SIP), **Categories & lists** (add / rename / remove categories, people, food lists, reasons; renaming updates past entries), budgets, reminders, Google Drive and file backups, theme |
 | **Filters** | One Filters sheet on Ledger and Analysis: period or exact date, entry type, person, category, shop, platform; active filters show as removable chips |
-| **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light, Dark or Anime theme** (sakura sky, falling petals, tap sparkles), and backup and restore |
+| **Accounts** | Money to receive, money still owed, card balances, total SIP, open loans, **budgets**, **Auto, Light, Dark, Anime or Fun theme**. Fun is a cartoon sticker style with automatic day/night skies and a different animation for each action: money flies away, coins rain, a PAID stamp, a sprouting plant, hearts and more, and backup and restore |
 
 Entry types (grouped in the form as Spending · Money in · Loans · Savings & cards): Expense, Card purchase, **Money given** (to family, not returned: to whom, why, remarks), Income, Opening cash, Lend, Borrow, Repayment received, Repayment paid, Card bill payment, SIP contribution.
 

@@ -41,12 +41,14 @@ function go(tab) {
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(animate) {
   const choice = db.settings.theme || 'auto';
-  const dark = choice !== 'anime' && choice === 'dark' || (choice === 'auto' && (Device && Device.isNight ? Device.isNight() : darkQuery.matches));
+  const dark = choice !== 'anime' && choice !== 'fun' && choice === 'dark' || (choice === 'auto' && (Device && Device.isNight ? Device.isNight() : darkQuery.matches));
   const root = document.documentElement;
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
-  root.dataset.theme = choice === 'anime' ? 'anime' : dark ? 'dark' : 'light';
+  root.dataset.theme = choice === 'anime' || choice === 'fun' ? choice : dark ? 'dark' : 'light';
   choice === 'anime' ? Anime.start() : Anime.stop();
+  choice === 'fun' ? Fun.start() : Fun.stop();
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+  if (choice === 'fun') return Fun.applyTod(); // Fun theme picks day/night colours itself
   if (Device && Device.chrome) Device.chrome(choice === 'anime' ? '#0b0a2a' : bg, !dark && choice !== 'anime'); // match Android status/nav bars
 }
 darkQuery.addEventListener?.('change', () => applyTheme(true));
@@ -118,6 +120,7 @@ const ACTIONS = {
   'list-reset':     el => listActions.reset(el.dataset.key),
   'lists':          () => listsSheet(),
   'accounts':       () => accountsSheet(),
+  'tod':            () => Fun.toggleTod(),
   'keep':           el => changeKeep(Number(el.dataset.value)),
 };
 

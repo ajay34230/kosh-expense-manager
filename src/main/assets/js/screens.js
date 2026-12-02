@@ -308,7 +308,7 @@ function moreScreen() {
     </div>
 
     <h2>Appearance</h2>
-    <div class="card">${segmented('theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['anime', 'Anime ✿']], db.settings.theme)}</div>
+    <div class="card">${segmented('theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['anime', 'Anime ✿'], ['fun', 'Fun 🎈']], db.settings.theme)}</div>
 
     <div class="card flat" style="display:flex;gap:12px;align-items:center;margin-top:22px"><span class="tile">${icon('shield')}</span>
       <small>Kosh keeps everything on this phone. Nothing is uploaded unless you turn on Google Drive backup. Version 1.0</small></div>`;

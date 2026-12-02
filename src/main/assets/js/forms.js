@@ -258,7 +258,7 @@ function saveEntry(d, old, f) {
     b.settings.lists.people = [...new Set([...(b.settings.lists.people || listOf('people')), ...newPeople])];
     if (isLoan(e)) b.entries.forEach(x => { if (x.source === e.id) x.loan = e.loan; });
     if (e.rule && e.ruleDue && !old) { const r = b.rules.find(x => x.id === e.rule); if (r && !r.card && !r.paid.includes(e.ruleDue)) r.paid.push(e.ruleDue); } // card rules settle by amount
-  }, old ? 'Changes saved' : 'Entry saved');
+  }, old ? 'Changes saved' : 'Entry saved') && celebrate(e.rule && e.kind === 'Expense' ? 'paid' : e.kind);
 }
 
 function deleteEntry(id) {
@@ -275,6 +275,7 @@ function deleteEntry(id) {
     const row = $(`.row[data-id="${id}"]`);
     if (row && !reducedMotion()) { row.classList.add('leaving'); setTimeout(render, 380); } else render();
     toast('Entry deleted');
+    celebrate('delete');
   });
 }
 
@@ -307,7 +308,9 @@ function ruleForm(old, preset = {}) {
       if (rule.end && rule.end < rule.date) return fail('End date is before the first due date.', f.elements.end);
       if (Device) Device.permission();
       const again = f.dataset.again === '1';
-      if (finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); rememberNew(b, f); }, old ? 'Reminder updated' : 'Reminder scheduled') && again)
+      const saved = finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); rememberNew(b, f); }, old ? 'Reminder updated' : 'Reminder scheduled');
+      if (saved) celebrate('reminder');
+      if (saved && again)
         setTimeout(() => ruleForm(undefined, preset), 320); // "Save & add another"
     }, old ? 'Save reminder' : 'Schedule reminder',
     old ? '' : `<button type="button" class="btn block" id="saveMore" style="margin-top:8px">${icon('plus')} Save & add another</button>`);
