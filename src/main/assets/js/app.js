@@ -86,6 +86,7 @@ const ACTIONS = {
   'manage-rule':    el => manageRule(el.dataset.id),
   'edit-rule':      el => { const r = db.rules.find(x => x.id === el.dataset.id); isCardRule(r) ? cardForm(r) : ruleForm(r); },
   'new-card':       () => cardForm(),
+  'new-sip':        () => ruleForm(undefined, { kind: 'SIP contribution', title: '' }),
   'edit-card':      el => cardForm(db.rules.find(x => x.id === el.dataset.id)),
   'card-bill':      el => billForm(el.dataset.id, el.dataset.date),
   'remove-rule':    el => confirmSheet('Remove this reminder?', 'Future alerts for this series will stop. Past entries stay.', 'Remove',
@@ -150,7 +151,7 @@ function back() {
 /** Show a banner when a reminder's alert day is today (or a backup is overdue). */
 function showDueAlert() {
   if (backupOverdue() && !cloudAccount()) return banner('upload', 'Time to back up', 'Your data is only on this phone', () => go('More'));
-  const hit = db.rules.map(r => ({ r, d: upcoming(r, today(), 15).find(d => alertDay(d, r.lead) === today()) })).find(x => x.d);
+  const hit = db.rules.map(r => ({ r, d: upcoming(r, today(), 15).find(d => leadsOf(r).some(l => alertDay(d, l) === today())) })).find(x => x.d);
   if (hit) banner('bell', hit.r.title, 'Due ' + relDay(hit.d).toLowerCase() + (hit.r.p ? ' · ' + money(hit.r.p) : ''), () => manageRule(hit.r.id));
 }
 

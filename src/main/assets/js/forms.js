@@ -278,19 +278,22 @@ function deleteEntry(id) {
    Reminder forms
    ========================================================================== */
 
-function ruleForm(old) {
-  const r = old || { date: today(), title: '', time: '09:00', lead: 2, count: 0, end: '', every: 'month', kind: 'Expense' };
+/** @param preset defaults for a new reminder, e.g. { kind: 'SIP contribution' } from the SIP button */
+function ruleForm(old, preset = {}) {
+  const r = old || { date: today(), title: '', time: '09:00', lead: 2, count: 0, end: '', every: 'month', kind: 'Expense', ...preset };
+  const sip = r.kind === 'SIP contribution';
   const mode = r.count ? 'After instalments' : r.end ? 'On date' : 'Until removed';
 
-  const f = sheet(old ? 'Edit reminder' : 'New reminder',
-    field('title', 'Bill, EMI or SIP name', 'text', r.title, 'required placeholder="Electricity bill, car EMI, SIP…"')
+  const f = sheet(old ? 'Edit reminder' : sip ? 'New SIP' : 'New reminder',
+    (sip ? field('title', 'SIP / fund name', 'text', r.title, 'required list="funds" placeholder="e.g. Nifty 50 index fund"') + suggest('funds', usedValues('loan', x => x.kind === 'SIP contribution'))
+      : field('title', 'Bill, EMI or SIP name', 'text', r.title, 'required placeholder="Electricity bill, car EMI, SIP…"'))
     + segmented('every', 'Repeats', Object.entries(REPEAT), r.every)
-    + field('date', 'First due date', 'date', r.date, 'required')
+    + field('date', sip ? 'First SIP date' : 'First due date', 'date', r.date, 'required')
     + select('mode', 'Schedule ends', ['Until removed', 'After instalments', 'On date'], mode)
     + '<div id="ending"></div>'
-    + '<div class="grid">' + field('lead', 'Remind days before', 'number', r.lead, 'required min="0" max="365"')
-    + field('time', 'Alert time', 'time', r.time, 'required') + '</div>'
-    + '<div class="grid">' + field('amt', 'Usual amount (optional)', 'number', r.p ? r.p / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="₹"')
+    + leadsPicker(leadsOf(r))
+    + field('time', 'Alert time', 'time', r.time, 'required')
+    + '<div class="grid">' + field('amt', sip ? 'SIP amount' : 'Usual amount (optional)', 'number', r.p ? r.p / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="₹"')
     + recordAsField(r) + '</div>'
     + '<div id="recordAs"></div>'
     + '<div id="preview" class="note"></div>',
@@ -299,14 +302,20 @@ function ruleForm(old) {
       if (!rule.title) return fail('Give the reminder a name.', f.elements.title);
       if (rule.end && rule.end < rule.date) return fail('End date is before the first due date.', f.elements.end);
       if (Device) Device.permission();
-      finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); rememberNew(b, f); }, old ? 'Reminder updated' : 'Reminder scheduled');
-    }, old ? 'Save reminder' : 'Schedule reminder');
+      const again = f.dataset.again === '1';
+      if (finish(b => { b.rules = b.rules.filter(x => x.id !== rule.id); b.rules.push(rule); rememberNew(b, f); }, old ? 'Reminder updated' : 'Reminder scheduled') && again)
+        setTimeout(() => ruleForm(undefined, preset), 320); // "Save & add another"
+    }, old ? 'Save reminder' : 'Schedule reminder',
+    old ? '' : `<button type="button" class="btn block" id="saveMore" style="margin-top:8px">${icon('plus')} Save & add another</button>`);
+  f.dataset.again = '';
+  const more = $('#saveMore', f);
+  if (more) more.onclick = () => { f.dataset.again = '1'; f.requestSubmit(); f.dataset.again = ''; };
 
   function read() {
     const d = Object.fromEntries(new FormData(f));
     const rule = { id: old?.id || uid(), title: (d.title || '').trim(), date: d.date, every: d.every || 'month',
       end: d.mode === 'On date' ? d.end || '' : '', count: d.mode === 'After instalments' ? Number(d.count) || 0 : 0,
-      lead: Number(d.lead), time: d.time, skip: old?.skip || [], paid: old?.paid || [] };
+      ...readLeads(f), time: d.time, skip: old?.skip || [], paid: old?.paid || [] };
     // "Record payment as": an entry type, or a custom category typed via "＋ Custom…" (recorded as an Expense)
     const custom = d.rkind && !KINDS.includes(d.rkind) && d.rkind !== NEW;
     rule.kind = custom ? 'Expense' : KINDS.includes(d.rkind) ? d.rkind : 'Expense';
@@ -320,11 +329,11 @@ function ruleForm(old) {
 
   function preview() {
     const v = read();
-    if (!v.date || !v.time || !(v.lead >= 0)) return;
+    if (!v.date || !v.time) return;
     const ds = upcoming(v, v.date, 3);
     const last = lastDue(v);
     $('#preview').innerHTML = `<b>${REPEAT[v.every]}</b> · ${v.count ? v.count + ' payments, last on ' + fmtDate(last) : last ? 'until ' + fmtDate(last) : 'until you remove it'}<br>`
-      + (ds.map(d => `${fmtShort(d)} → alert ${fmtShort(alertDay(d, v.lead))} at ${esc(v.time)}`).join('<br>') || 'No dates in this range');
+      + (ds.map(d => `${fmtShort(d)} → alerts ${leadsOf(v).map(l => fmtShort(alertDay(d, l))).join(', ')} at ${esc(v.time)}`).join('<br>') || 'No dates in this range');
   }
 
   function ending() {
@@ -345,6 +354,24 @@ function ruleForm(old) {
   wireChoices(f);
   ending();
   recordAs();
+}
+
+/** Tick-chips for when to be reminded, plus a custom number of days. */
+function leadsPicker(leads) {
+  const preset = LEAD_CHOICES.map(([n]) => n), extra = leads.filter(n => !preset.includes(n));
+  return `<div class="field">Remind me <small>· tick one or more</small><div class="people">
+    ${[...LEAD_CHOICES, ...extra.map(n => [n, n + ' days'])].map(([n, label]) => `<label class="pchip"><input type="checkbox" name="leads" value="${n}" ${leads.includes(n) ? 'checked' : ''}>
+      <span>${icon('check', 'tick-i')}${label}${n ? ' before' : ''}</span></label>`).join('')}</div>
+    <label style="margin-top:8px">Or another number of days before<input name="leadx" type="number" min="0" max="365" inputmode="numeric" placeholder="e.g. 10"></label></div>`;
+}
+
+/** { leads: [desc], lead: max } from the picker (defaults to 2 days before). */
+function readLeads(f) {
+  const xs = $$('[name=leads]:checked', f).map(x => Number(x.value));
+  const x = f.elements.leadx?.value;
+  if (x !== '' && x !== undefined && Number(x) >= 0 && Number(x) <= 365) xs.push(Math.round(Number(x)));
+  const leads = [...new Set(xs.length ? xs : [2])].sort((a, b) => b - a);
+  return { leads, lead: leads[0] };
 }
 
 /** "Record payment as" dropdown: common entry types + "＋ Custom…" for your own category. */
@@ -370,7 +397,7 @@ function manageRule(id) {
     rows.push(`<div class="row" style="cursor:default">
         <span class="tile ${state === 'paid' ? 'in' : state === 'late' ? 'out' : ''}">${icon(state === 'paid' ? 'check' : 'calendar')}</span>
         <span class="grow"><span class="title">${fmtDate(d)}</span>
-          <span class="meta">${state === 'paid' ? 'Paid' : state === 'skipped' ? 'Skipped' : state === 'late' ? 'Due date passed' : 'Alert ' + fmtShort(alertDay(d, r.lead)) + ' · ' + esc(r.time)}</span></span>
+          <span class="meta">${state === 'paid' ? 'Paid' : state === 'skipped' ? 'Skipped' : state === 'late' ? 'Due date passed' : 'Alerts ' + leadsOf(r).map(l => fmtShort(alertDay(d, l))).join(', ') + ' · ' + esc(r.time)}</span></span>
         ${state === 'paid' ? '<span class="pill good">Paid</span>'
           : state === 'skipped' ? `<button type="button" class="btn sm" data-action="unskip" data-id="${r.id}" data-date="${d}">Restore</button>`
           : `<button type="button" class="btn sm" data-action="skip" data-id="${r.id}" data-date="${d}">Skip</button>
@@ -378,7 +405,7 @@ function manageRule(id) {
       </div>`);
   }
   sheet(r.title,
-    `<p>${REPEAT[r.every]}${r.p ? ' · ' + money(r.p) : ''} · reminds ${r.lead} day${r.lead === 1 ? '' : 's'} before at ${esc(r.time)}</p>
+    `<p>${REPEAT[r.every]}${r.p ? ' · ' + money(r.p) : ''} · reminds ${leadText(r)} at ${esc(r.time)}</p>
      <div class="list stagger" style="margin-top:12px">${rows.join('') || '<div class="row">Schedule complete</div>'}</div>
      <p class="muted" style="margin-top:10px">Skipping a date keeps the final instalment date the same.</p>
      <div class="actions"><button type="button" class="btn" data-action="edit-rule" data-id="${r.id}">${icon('edit')} Edit</button>

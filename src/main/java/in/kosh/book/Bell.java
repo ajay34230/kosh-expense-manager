@@ -95,24 +95,31 @@ public class Bell extends BroadcastReceiver {
                 LocalDate first = LocalDate.parse(r.getString("date"));
                 String every = r.optString("every", "month");
                 String end = r.optString("end");
-                int lead = r.optInt("lead", 2);
                 int count = r.optInt("count");
                 LocalTime time = LocalTime.parse(r.getString("time"));
                 JSONArray skip = r.optJSONArray("skip"), paid = r.optJSONArray("paid");
 
-                int i = startIndex(first, every, LocalDate.now().plusDays(lead));
-                for (; count == 0 || i < count; i++) {
-                    LocalDate due = dueAt(first, every, i);
-                    if (!end.isEmpty() && due.isAfter(LocalDate.parse(end))) break;
-                    if (listed(skip, due) || listed(paid, due)) continue;
+                // Several alerts per reminder: leads = [7, 2, 0] days before (old rules: single "lead")
+                JSONArray leads = r.optJSONArray("leads");
+                if (leads == null || leads.length() == 0) leads = new JSONArray().put(r.optInt("lead", 2));
 
-                    long at = due.minusDays(lead).atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                    if (at > now) { next = Math.min(next, at); break; }
+                for (int L = 0; L < leads.length(); L++) {
+                    int lead = leads.optInt(L, 2);
+                    int i = startIndex(first, every, LocalDate.now().plusDays(lead));
+                    for (; count == 0 || i < count; i++) {
+                        LocalDate due = dueAt(first, every, i);
+                        if (!end.isEmpty() && due.isAfter(LocalDate.parse(end))) break;
+                        if (listed(skip, due) || listed(paid, due)) continue;
 
-                    String key = r.getString("id") + "." + i;
-                    if (deliver && now - at < ONE_DAY_MS && !prefs(c).getBoolean(key, false) && canNotify(c)) {
-                        notifyUser(c, key, "Kosh • Payment reminder", "Open your planner for the payment details.");
-                        prefs(c).edit().putBoolean(key, true).apply();
+                        long at = due.minusDays(lead).atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                        if (at > now) { next = Math.min(next, at); break; }
+
+                        String key = r.getString("id") + "." + i + "." + lead;
+                        if (deliver && now - at < ONE_DAY_MS && !prefs(c).getBoolean(key, false) && canNotify(c)) {
+                            String when = lead == 0 ? "A payment is due today." : "A payment is due in " + lead + (lead == 1 ? " day." : " days.");
+                            notifyUser(c, key, "Kosh • Payment reminder", when + " Open your planner for details.");
+                            prefs(c).edit().putBoolean(key, true).apply();
+                        }
                     }
                 }
             }

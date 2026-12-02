@@ -179,6 +179,18 @@ def run(pw, shots=False):
     assert rule['paid'] == [page.evaluate('today()')]
     assert page.evaluate("db.entries.some(e => e.rule && e.item === 'Electricity')")
 
+    # --- several alerts per reminder, Save & add another, SIP -----------------
+    page.click('[data-action=new-sip]'); settle()
+    fill({'title': 'Nifty SIP', 'date': page.evaluate('addDays(today(), 10)'), 'amt': '2500'})
+    page.click('#form label:has([name=leads][value="7"]) span')        # 2 days is ticked by default
+    page.click('#form label:has([name=leads][value="0"]) span')
+    page.click('#saveMore'); page.wait_for_timeout(700); settle()
+    sip = page.evaluate("db.rules.find(r => r.title === 'Nifty SIP')")
+    assert sip['kind'] == 'SIP contribution' and sip['leads'] == [7, 2, 0] and sip['lead'] == 7 and sip['loan'] == 'Nifty SIP'
+    assert page.locator('#sheet').is_visible() and 'New SIP' in page.locator('#form h2').inner_text()   # next one ready
+    page.click('[data-action=close-sheet]'); sheet_closed()
+    assert 'Invested so far' in page.locator('.card', has_text='Nifty SIP').inner_text()
+
     # --- reminder recorded as a custom category ("＋ Custom…") -------------
     page.click('[data-action=new-rule]'); settle()
     fill({'title': 'Tuition', 'date': page.evaluate('today()'), 'amt': '800'})

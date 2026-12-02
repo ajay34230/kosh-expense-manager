@@ -75,8 +75,8 @@ function cardForm(old) {
     + suggest('cardNames', cardNames())
     + field('date', old ? 'A due date of this card' : 'Next bill due date', 'date', due || r.date, 'required')
     + '<p class="muted" style="margin-top:-4px">Repeats on this day every month (moves to month end in short months).</p>'
-    + '<div class="grid">' + field('lead', 'Remind days before', 'number', r.lead, 'required min="0" max="27"')
-    + field('time', 'Alert time', 'time', r.time, 'required') + '</div>'
+    + leadsPicker(leadsOf({ lead: 3, ...r }))
+    + field('time', 'Alert time', 'time', r.time, 'required')
     + '<h3 style="margin-top:14px">Bill for this due date <small class="muted">· optional</small></h3>'
     + '<div class="grid">' + field('total', 'Total bill (₹)', 'number', bill.t ? bill.t / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="From statement"')
     + field('min', 'Minimum due (₹)', 'number', bill.m ? bill.m / 100 : '', 'min="0" step="0.01" inputmode="decimal" placeholder="Optional"') + '</div>',
@@ -85,7 +85,7 @@ function cardForm(old) {
       if (!name) return fail('Enter the card name.', f.elements.loan);
       if (!old && cardRule(name)) return fail('This card already has a reminder. Edit it from Planner.', f.elements.loan);
       const rule = { ...(old || {}), id: old?.id || uid(), card: true, kind: 'Card bill payment', loan: name, title: name + ' bill',
-        date: d.date, every: 'month', count: 0, end: '', lead: Number(d.lead), time: d.time,
+        date: d.date, every: 'month', count: 0, end: '', ...readLeads(f), time: d.time,
         skip: old?.skip || [], paid: old?.paid || [], bills: { ...(old?.bills || {}) } };
       delete rule.p;
       const t = Math.round(Number(d.total) * 100), m = Math.round(Number(d.min) * 100);
@@ -134,7 +134,7 @@ function cardBillCard(r) {
       <div><small>Remaining</small><b>${money(s.remaining)}</b></div>
     </div>
     <div class="track" style="margin:10px 0 4px"><span class="grow-x" style="width:${pct}%"></span></div>
-    <small>${s.min ? 'Minimum due ' + money(s.min) + ' · ' : ''}alert ${fmtShort(alertDay(due, r.lead))} at ${esc(r.time)}</small>
+    <small>${s.min ? 'Minimum due ' + money(s.min) + ' · ' : ''}alert ${fmtShort(nextAlert(r, due))} at ${esc(r.time)}</small>
     <div class="actions">
       <button type="button" class="btn sm" data-action="card-bill" data-id="${r.id}" data-date="${due}">${icon('edit')} ${s.fromStatement ? 'Edit bill' : 'Enter bill'}</button>
       ${s.remaining ? `<button type="button" class="btn sm primary" data-action="mark-paid" data-id="${r.id}" data-date="${due}">Pay ${money(s.remaining)}</button>` : ''}

@@ -82,6 +82,7 @@ function validateBook(b) {
     && b.rules.every(r => key(r.id) && day(r.date) && (!r.end || day(r.end))
       && Number.isInteger(r.count) && r.count >= 0 && r.count <= 1200
       && Number.isInteger(r.lead) && r.lead >= 0 && r.lead <= 365
+      && (!r.leads || (Array.isArray(r.leads) && r.leads.every(n => Number.isInteger(n) && n >= 0 && n <= 365)))
       && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)
       && (!r.every || ['week', 'month', 'year'].includes(r.every))
       && Array.isArray(r.skip) && r.skip.every(day) && (!r.paid || (Array.isArray(r.paid) && r.paid.every(day))))

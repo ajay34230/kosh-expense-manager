@@ -41,6 +41,19 @@ function upcoming(r, start = today(), limit = 3, keepPaid = false) {
   return out;
 }
 
+/* ---- Several alerts per reminder ---------------------------------------
+   rule.leads = [7, 2, 0] → alerts 7 days before, 2 days before and on the day.
+   rule.lead (the largest) is kept for older backups and Bell.java's fallback. */
+const LEAD_CHOICES = [[15, '15 days'], [7, '1 week'], [5, '5 days'], [3, '3 days'], [2, '2 days'], [1, '1 day'], [0, 'On the day']];
+const leadsOf = r => (Array.isArray(r.leads) && r.leads.length ? r.leads : [r.lead ?? 2]);
+const leadText = r => leadsOf(r).map(l => l === 0 ? 'on the day' : l + 'd').join(', ') + (leadsOf(r).some(l => l) ? ' before' : '');
+
+/** Next alert date for a due date (first one not yet passed, else the last). */
+function nextAlert(r, due) {
+  const days = leadsOf(r).map(l => alertDay(due, l)).sort();
+  return days.find(d => d >= today()) || days[days.length - 1];
+}
+
 /** The day the alert fires for a due date. */
 const alertDay = (due, lead) => addDays(due, -lead);
 
