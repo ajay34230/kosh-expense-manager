@@ -205,7 +205,7 @@ dialog#sheet {
 }
 @media (min-width: 640px) { dialog#sheet { margin: auto; border-radius: 26px; } }
 dialog#sheet::backdrop { background: rgb(6 20 16 / .55); backdrop-filter: blur(3px); }
-#form { padding: 10px 20px 22px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+#form { padding: 10px 20px calc(28px + env(safe-area-inset-bottom)); max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
 .grabber { width: 42px; height: 5px; border-radius: 9px; background: var(--line); margin: 2px auto 8px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
               position: sticky; top: -10px; background: var(--surface); padding: 8px 0; z-index: 1; }

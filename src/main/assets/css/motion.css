@@ -47,8 +47,9 @@ dialog#sheet.closing::backdrop { animation: fade .26s ease reverse both; }
 }
 
 /* Fields that appear inside forms (e.g. "Order platform") */
-.pop-in { animation: pop-in .32s var(--ease-out) both; }
-@keyframes pop-in { from { opacity: 0; transform: translateY(-6px); max-height: 0; } to { max-height: 140px; } }
+/* Only opacity/transform: never cap height, or tall sections overlap what follows */
+.pop-in { animation: pop-in .32s var(--ease-out) backwards; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px); } }
 .shake { animation: shake .4s var(--ease-out); }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
